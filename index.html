@@ -65,6 +65,14 @@
     .input-mat-nome { flex: 1; }
     .input-mat-qtd { width: 72px; text-align: center; flex-shrink: 0; }
     .btn-del-mat { background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; width: 38px; height: 38px; border-radius: 8px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
+
+    .filtro-periodo-box { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+    @media print {
+      header, .nav-tabs, .sub-tabs, .btn, .no-print { display: none !important; }
+      body { background: white; }
+      .card, .stat-card { box-shadow: none; border: 1px solid #ccc; }
+    }
   </style>
 </head>
 <body>
@@ -185,7 +193,18 @@
       </section>
 
       <section id="sec-relatorio" class="hidden">
-        <div class="sub-tabs">
+        <!-- FILTRO MENSAL PARA SEPARAR OS RELATÓRIOS -->
+        <div class="filtro-periodo-box no-print">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <label for="filtroMesRelatorio" style="margin:0; font-size:12px; color:#065f46;">📅 Mês de Referência:</label>
+            <select id="filtroMesRelatorio" onchange="renderRelatorio()" style="width:auto; padding:6px 10px; font-size:13px; font-weight:bold; background:white;">
+              <option value="TODOS">Todos os meses (Acumulado)</option>
+            </select>
+          </div>
+          <span id="infoPeriodoRelatorio" style="font-size:11px; color:#64748b; font-weight:bold;"></span>
+        </div>
+
+        <div class="sub-tabs no-print">
           <button id="subtab-os" class="sub-tab-btn active" onclick="switchRelatorioTab('os')">📊 Relatório de O.S.</button>
           <button id="subtab-mat" class="sub-tab-btn" onclick="switchRelatorioTab('materiais')">📦 Relatório de Materiais</button>
         </div>
@@ -208,8 +227,8 @@
 
           <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-              <h3 style="font-size:14px; color:#065f46;">Demandas Realizadas e Pendentes</h3>
-              <button onclick="window.print()" class="btn btn-sm btn-blue">Imprimir / PDF</button>
+              <h3 style="font-size:14px; color:#065f46;">Demandas (<span id="tituloMesOS"></span>)</h3>
+              <button onclick="window.print()" class="btn btn-sm btn-blue no-print">Imprimir / PDF</button>
             </div>
 
             <table>
@@ -230,8 +249,8 @@
         <div id="rel-visao-materiais" class="hidden">
           <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-              <h3 style="font-size:14px; color:#065f46;">Consumo Mensal de Materiais Utilizados</h3>
-              <button onclick="window.print()" class="btn btn-sm btn-blue">Imprimir / PDF</button>
+              <h3 style="font-size:14px; color:#065f46;">Consumo de Materiais (<span id="tituloMesMat"></span>)</h3>
+              <button onclick="window.print()" class="btn btn-sm btn-blue no-print">Imprimir / PDF</button>
             </div>
             <table>
               <thead>
@@ -448,6 +467,10 @@
 
       document.getElementById('sec-' + tab).className = '';
       document.getElementById('tab-' + tab).className = 'tab-btn active';
+
+      if (tab === 'relatorio') {
+        renderRelatorio();
+      }
     }
 
     function switchRelatorioTab(sub) {
@@ -657,7 +680,80 @@
       }
     }
 
+    // POPULA AUTOMATICAMENTE OS MESES DISPONÍVEIS E SELECIONA O MÊS ATUAL
+    function atualizarSeletorMeses() {
+      var sel = document.getElementById('filtroMesRelatorio');
+      if (!sel) return;
+
+      var valorAnterior = sel.value;
+      var hoje = new Date();
+      var mesAtualStr = String(hoje.getMonth() + 1).padStart(2, '0') + '/' + hoje.getFullYear();
+
+      var mesesUnicos = {};
+      mesesUnicos[mesAtualStr] = true;
+
+      for (var i = 0; i < demandasList.length; i++) {
+        var dt = demandasList[i].data;
+        if (dt && dt.length >= 7) {
+          var mmAAAA = dt.slice(3, 10);
+          mesesUnicos[mmAAAA] = true;
+        }
+      }
+
+      var nomesMeses = {
+        '01': 'Janeiro', '02': 'Fevereiro', '03': 'Março', '04': 'Abril',
+        '05': 'Maio', '06': 'Junho', '07': 'Julho', '08': 'Agosto',
+        '09': 'Setembro', '10': 'Outubro', '11': 'Novembro', '12': 'Dezembro'
+      };
+
+      var listaMeses = Object.keys(mesesUnicos).sort(function(a, b) {
+        var pa = a.split('/');
+        var pb = b.split('/');
+        return (pb[1] + pb[0]).localeCompare(pa[1] + pa[0]);
+      });
+
+      var optionsHtml = '<option value="TODOS">Todos os meses (Acumulado)</option>';
+      for (var j = 0; j < listaMeses.length; j++) {
+        var mmAAAA = listaMeses[j];
+        var partes = mmAAAA.split('/');
+        var nomeMes = (nomesMeses[partes[0]] || partes[0]) + '/' + partes[1];
+        optionsHtml += '<option value="' + mmAAAA + '">' + nomeMes + '</option>';
+      }
+
+      sel.innerHTML = optionsHtml;
+
+      if (valorAnterior && (valorAnterior === 'TODOS' || mesesUnicos[valorAnterior])) {
+        sel.value = valorAnterior;
+      } else {
+        sel.value = mesAtualStr;
+      }
+    }
+
     function renderRelatorio() {
+      atualizarSeletorMeses();
+
+      var sel = document.getElementById('filtroMesRelatorio');
+      var mesSelecionado = sel ? sel.value : 'TODOS';
+      var nomeMesExibicao = sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : 'Acumulado';
+
+      var titOS = document.getElementById('tituloMesOS');
+      var titMat = document.getElementById('tituloMesMat');
+      if (titOS) titOS.innerText = nomeMesExibicao;
+      if (titMat) titMat.innerText = nomeMesExibicao;
+
+      var listaFiltrada = [];
+      for (var f = 0; f < demandasList.length; f++) {
+        var item = demandasList[f];
+        if (mesSelecionado === 'TODOS' || (item.data && item.data.endsWith(mesSelecionado))) {
+          listaFiltrada.push(item);
+        }
+      }
+
+      var infoEl = document.getElementById('infoPeriodoRelatorio');
+      if (infoEl) {
+        infoEl.innerText = listaFiltrada.length + ' O.S. exibida(s)';
+      }
+
       var totalElem = document.getElementById('statTotal');
       var conclElem = document.getElementById('statConcluidas');
       var naoConclElem = document.getElementById('statNaoRealizadas');
@@ -666,12 +762,12 @@
       
       if (!totalElem || !conclElem || !naoConclElem || !tb || !tbMat) return;
 
-      totalElem.innerText = demandasList.length;
+      totalElem.innerText = listaFiltrada.length;
       var concCount = 0;
       var naoConcCount = 0;
 
-      for (var i = 0; i < demandasList.length; i++) {
-        if (demandasList[i].status === 'Concluído') {
+      for (var i = 0; i < listaFiltrada.length; i++) {
+        if (listaFiltrada[i].status === 'Concluído') {
           concCount++;
         } else {
           naoConcCount++;
@@ -682,44 +778,48 @@
       naoConcCount.innerText = naoConcCount;
 
       tb.innerHTML = '';
-      for (var j = 0; j < demandasList.length; j++) {
-        var d = demandasList[j];
-        var situacao = d.status === 'Concluído' ? '<span style="color:#059669; font-weight:bold;">Realizada</span>' : '<span style="color:#ca8a04; font-weight:bold;">Não Realizada (' + d.status + ')</span>';
-        var urgLabel = d.urgencia === 'Urgente' ? '<strong style="color:#dc2626;">URGENTE</strong>' : 'Normal';
+      if (listaFiltrada.length === 0) {
+        tb.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:16px;">Nenhuma Ordem de Serviço registrada neste mês.</td></tr>';
+      } else {
+        for (var j = 0; j < listaFiltrada.length; j++) {
+          var d = listaFiltrada[j];
+          var situacao = d.status === 'Concluído' ? '<span style="color:#059669; font-weight:bold;">Realizada</span>' : '<span style="color:#ca8a04; font-weight:bold;">Não Realizada (' + d.status + ')</span>';
+          var urgLabel = d.urgencia === 'Urgente' ? '<strong style="color:#dc2626;">URGENTE</strong>' : 'Normal';
 
-        tb.innerHTML += '<tr>' +
-          '<td>' + d.data + '</td>' +
-          '<td>' + d.bloco + ' - ' + d.sala + '</td>' +
-          '<td>' + d.categoria + '</td>' +
-          '<td>' + urgLabel + '</td>' +
-          '<td>' + situacao + '</td>' +
-        '</tr>';
+          tb.innerHTML += '<tr>' +
+            '<td>' + d.data + '</td>' +
+            '<td>' + d.bloco + ' - ' + d.sala + '</td>' +
+            '<td>' + d.categoria + '</td>' +
+            '<td>' + urgLabel + '</td>' +
+            '<td>' + situacao + '</td>' +
+          '</tr>';
+        }
       }
 
       var contagemMateriais = {};
-      for (var k = 0; k < demandasList.length; k++) {
-        var item = demandasList[k];
+      for (var k = 0; k < listaFiltrada.length; k++) {
+        var item = listaFiltrada[k];
         var mats = Array.isArray(item.materiais) ? item.materiais : [item.mat1, item.mat2, item.mat3].filter(Boolean);
         
         for (var m = 0; m < mats.length; m++) {
           var matItem = mats[m];
-          var nomeMat = '';
-          var qtdMat = 1;
+          var nomeOriginal = '';
+          var qtdItem = 1;
 
           if (typeof matItem === 'object' && matItem !== null) {
-            nomeMat = matItem.nome || '';
-            qtdMat = parseFloat(matItem.qtd) || 1;
+            nomeOriginal = (matItem.nome || '').trim();
+            qtdItem = parseFloat(matItem.qtd) || 1;
           } else if (typeof matItem === 'string') {
-            nomeMat = matItem;
-            qtdMat = 1;
+            nomeOriginal = matItem.trim();
+            qtdItem = 1;
           }
 
-          if (nomeMat) {
-            var chave = nomeMat.trim().toLowerCase();
+          if (nomeOriginal !== '') {
+            var chave = nomeOriginal.toLowerCase();
             if (!contagemMateriais[chave]) {
-              contagemMateriais[chave] = { nome: nomeMat.trim(), qtd: 0, ultimaOs: item.bloco + ' (' + item.data + ')' };
+              contagemMateriais[chave] = { nome: nomeOriginal, qtd: 0, ultimoLocal: item.bloco + ' - ' + item.sala };
             }
-            contagemMateriais[chave].qtd += qtdMat;
+            contagemMateriais[chave].qtd += qtdItem;
           }
         }
       }
@@ -727,14 +827,14 @@
       tbMat.innerHTML = '';
       var chaves = Object.keys(contagemMateriais);
       if (chaves.length === 0) {
-        tbMat.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#94a3b8;">Nenhum material registrado pelo oficial ainda.</td></tr>';
+        tbMat.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#94a3b8; padding:16px;">Nenhum material utilizado neste mês.</td></tr>';
       } else {
-        for (var x = 0; x < chaves.length; x++) {
-          var matObj = contagemMateriais[chaves[x]];
+        for (var c = 0; c < chaves.length; c++) {
+          var reg = contagemMateriais[chaves[c]];
           tbMat.innerHTML += '<tr>' +
-            '<td><strong>' + matObj.nome + '</strong></td>' +
-            '<td style="font-weight:bold; color:#059669;">' + matObj.qtd + ' un.</td>' +
-            '<td>' + matObj.ultimaOs + '</td>' +
+            '<td><strong>' + reg.nome + '</strong></td>' +
+            '<td style="color:#059669; font-weight:bold;">' + reg.qtd + ' un.</td>' +
+            '<td>' + reg.ultimoLocal + '</td>' +
           '</tr>';
         }
       }
