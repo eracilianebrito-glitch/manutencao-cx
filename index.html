@@ -3,26 +3,35 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sistema de Manutenção - IFMS Coxim</title>
+  <title>Sistema de Manutenção & Estoque - IFMS Coxim</title>
   
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/png" href="ícone-192.png">
+  <link rel="icon" type="image/png" href="icone.png">
+  <link rel="apple-touch-icon" href="icone.png">
   <meta name="theme-color" content="#065f46">
   
+  <!-- Firebase SDK (App + Auth + Database) -->
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  
+  <!-- Chart.js para Gráficos -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
     body { background-color: #f1f5f9; color: #334155; padding-bottom: 40px; }
     header { background-color: #065f46; color: white; padding: 14px 16px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-    .header-content { max-width: 800px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
-    .logo-box { background: white; color: #065f46; font-weight: bold; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-right: 10px; }
-    .nav-tabs { background: white; border-bottom: 1px solid #e2e8f0; display: flex; max-width: 800px; margin: 0 auto; }
-    .tab-btn { background: none; border: none; padding: 14px; font-size: 14px; font-weight: 600; color: #64748b; cursor: pointer; border-bottom: 3px solid transparent; width: 33.33%; text-align: center; }
+    .header-content { max-width: 940px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+    .logo-box { background: white; color: #065f46; font-weight: bold; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-right: 10px; flex-shrink: 0; }
+    
+    .nav-tabs { background: white; border-bottom: 1px solid #e2e8f0; display: flex; max-width: 940px; margin: 0 auto; overflow-x: auto; }
+    .tab-btn { flex: 1; background: none; border: none; padding: 14px 8px; font-size: 13px; font-weight: 600; color: #64748b; cursor: pointer; border-bottom: 3px solid transparent; text-align: center; white-space: nowrap; }
     .tab-btn.active { color: #059669; border-bottom-color: #059669; font-weight: bold; }
-    main { max-width: 800px; margin: 16px auto; padding: 0 12px; }
+    
+    main { max-width: 940px; margin: 16px auto; padding: 0 12px; }
     .card { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+    
     .badge { padding: 4px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; text-transform: uppercase; display: inline-block; }
     .badge-Pendente { background: #fef3c7; color: #92400e; }
     .badge-Andamento { background: #dbeafe; color: #1e40af; }
@@ -30,48 +39,66 @@
     .badge-Impedido { background: #fee2e2; color: #991b1b; }
     .urgencia-urgente { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; }
     .urgencia-normal { background: #f1f5f9; color: #475569; padding: 2px 6px; border-radius: 4px; font-size: 10px; }
+    
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
     .form-group { margin-bottom: 12px; }
     label { display: block; font-size: 12px; font-weight: bold; color: #475569; margin-bottom: 4px; }
     input, select, textarea { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #f8fafc; }
+    
     .btn { background: #059669; color: white; border: none; padding: 10px 16px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; width: 100%; }
     .btn-install { background: #ffffff; color: #065f46; border: 1px solid #ffffff; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 12px; cursor: pointer; display: none; }
-    .btn-sm { width: auto; padding: 6px 12px; font-size: 12px; margin-left: 4px; }
+    .btn-sm { width: auto; padding: 7px 12px; font-size: 12px; margin-left: 4px; }
     .btn-blue { background: #2563eb; color: white; }
     .btn-amber { background: #d97706; color: white; }
     .btn-red { background: #dc2626; color: white; }
     .btn-logout { background: rgba(255,255,255,0.2); color: white; border: none; padding: 4px 8px; border-radius: 6px; font-size: 11px; cursor: pointer; margin-left: 8px; }
+    
     .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
     .stat-card { background: white; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; text-align: center; }
     .stat-val { font-size: 20px; font-weight: 800; }
+    
+    .table-responsive { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { padding: 8px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+    th, td { padding: 8px; text-align: left; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
     th { background: #f8fafc; font-weight: bold; }
+    
     .hidden { display: none !important; }
     .img-preview { max-width: 100%; max-height: 150px; border-radius: 8px; margin-top: 8px; border: 1px solid #cbd5e1; object-fit: cover; }
-    .sub-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
-    .sub-tab-btn { flex: 1; padding: 8px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px; font-size: 12px; font-weight: bold; color: #64748b; cursor: pointer; text-align: center; }
+    .sub-tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+    .sub-tab-btn { flex: 1; min-width: 110px; padding: 9px 6px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px; font-size: 12px; font-weight: bold; color: #64748b; cursor: pointer; text-align: center; }
     .sub-tab-btn.active { background: #065f46; color: white; border-color: #065f46; }
     .tech-box { background: #f0fdf4; padding: 12px; border-radius: 8px; border: 1px solid #a7f3d0; margin-top: 8px; }
     
     .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
-    .modal-card { background: white; border-radius: 12px; padding: 20px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+    .modal-card { background: white; border-radius: 12px; padding: 20px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; }
     
     .login-container { max-width: 360px; margin: 60px auto 0 auto; text-align: center; padding: 0 16px; }
     .pin-input { font-size: 24px; text-align: center; letter-spacing: 12px; font-weight: bold; padding: 12px; margin-bottom: 16px; }
     .remember-box { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 16px; font-size: 13px; color: #475569; }
     .remember-box input { width: auto; }
     
-    .item-material-row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; }
-    .input-mat-nome { flex: 1; }
-    .input-mat-qtd { width: 72px; text-align: center; flex-shrink: 0; }
-    .btn-del-mat { background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; width: 38px; height: 38px; border-radius: 8px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
+    .item-material-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; align-items: center; background: white; padding: 8px; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .btn-del-mat { background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; width: 34px; height: 36px; border-radius: 8px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
+
+    .crit-wrapper { display: flex; align-items: center; gap: 8px; min-width: 130px; }
+    .crit-track { flex: 1; height: 10px; background: #e2e8f0; border-radius: 99px; overflow: hidden; min-width: 60px; }
+    .crit-fill { height: 100%; border-radius: 99px; transition: width 0.3s ease; }
+    .crit-badge { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 10px; min-width: 44px; text-align: center; }
+    .tag-licitacao { display: inline-block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px; margin-top: 3px; }
 
     .filtro-periodo-box { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .local-pill { display: inline-block; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 7px; margin: 2px 4px 2px 0; font-size: 11px; color: #334155; }
+    .local-pill strong { color: #065f46; }
+    .local-pill.alerta { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+    .local-pill.alerta strong { color: #dc2626; }
+
+    .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .chart-box { background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
 
     @media print {
       header, .nav-tabs, .sub-tabs, .btn, .no-print { display: none !important; }
       body { background: white; }
-      .card, .stat-card { box-shadow: none; border: 1px solid #ccc; }
+      .card, .stat-card, .chart-box { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
     }
   </style>
 </head>
@@ -82,7 +109,7 @@
     <div class="card" style="padding: 24px;">
       <div class="logo-box" style="margin: 0 auto 12px auto; width: 48px; height: 48px; font-size: 20px; background: #065f46; color: white;">IF</div>
       <h2 style="color: #065f46; font-size: 18px; margin-bottom: 4px;">IFMS Coxim</h2>
-      <p style="font-size: 12px; color: #64748b; margin-bottom: 20px;">Sistema de Manutenção</p>
+      <p style="font-size: 12px; color: #64748b; margin-bottom: 20px;">Sistema de Manutenção & Estoque</p>
       
       <form onsubmit="autenticarPin(event)">
         <div class="form-group">
@@ -95,7 +122,7 @@
           <label for="chkLembrar" style="margin:0; font-weight:normal; cursor:pointer;">Manter conectado neste aparelho</label>
         </div>
 
-        <button type="submit" class="btn">Entrar</button>
+        <button type="submit" id="btnEntrarPin" class="btn">Entrar</button>
       </form>
     </div>
   </div>
@@ -110,76 +137,93 @@
             <h1 style="font-size:16px;">IFMS Campus Coxim</h1>
             <p style="font-size:11px; opacity:0.8;">
               <span id="labelPerfil"></span> 
-              <button onclick="fazerLogout()" class="btn-logout">Sair 🔒</button>
+              <button type="button" onclick="fazerLogout()" class="btn-logout">Sair 🔒</button>
             </p>
           </div>
         </div>
-        <button id="btnInstalar" class="btn-install" onclick="instalarPWA()">📲 Instalar App</button>
+        <button type="button" id="btnInstalar" class="btn-install" onclick="instalarPWA()">📲 Instalar App</button>
       </div>
     </header>
 
     <div class="nav-tabs" id="barNavTabs">
-      <button onclick="switchTab('demandas')" id="tab-demandas" class="tab-btn active">Demandas</button>
-      <button onclick="switchTab('nova')" id="tab-nova" class="tab-btn">Nova O.S.</button>
-      <button onclick="switchTab('relatorio')" id="tab-relatorio" class="tab-btn">Relatório</button>
+      <button type="button" onclick="switchTab('demandas')" id="tab-demandas" class="tab-btn active">📋 Demandas</button>
+      <button type="button" onclick="switchTab('nova')" id="tab-nova" class="tab-btn">➕ Nova O.S.</button>
+      <button type="button" onclick="switchTab('estoque')" id="tab-estoque" class="tab-btn">📦 Estoque</button>
+      <button type="button" onclick="switchTab('relatorio')" id="tab-relatorio" class="tab-btn">📊 Relatório</button>
     </div>
 
     <main>
+      <!-- ABA 1: DEMANDAS -->
       <section id="sec-demandas">
         <div id="listaDemandas"><p style="text-align:center; padding:20px; color:#94a3b8;">Sincronizando com a nuvem...</p></div>
       </section>
 
+      <!-- ABA 2: NOVA O.S. (EXCLUSIVO GESTÃO) -->
       <section id="sec-nova" class="hidden">
         <div class="card">
           <h2 style="font-size:16px; margin-bottom:12px; color:#065f46;">Abrir Nova Ordem de Serviço</h2>
-          <form onsubmit="salvarNovaOS(event)">
-            <div class="form-group">
-              <label>Bloco / Local *</label>
-              <select id="osBloco" required>
-                <option value="">Selecione o local...</option>
-                <option value="Bloco Administrativo">Bloco Administrativo</option>
-                <option value="Bloco de Ensino">Bloco de Ensino</option>
-                <option value="Bloco de Laboratórios">Bloco de Laboratórios</option>
-                <option value="Hotel Tecnológico">Hotel Tecnológico</option>
-                <option value="LAREN">LAREN</option>
-                <option value="Refeitório">Refeitório</option>
-                <option value="Área Externa / Quadra">Área Externa / Quadra</option>
-              </select>
+          <div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Bloco / Local *</label>
+                <select id="osBloco">
+                  <option value="">Selecione o local...</option>
+                  <option value="Bloco Administrativo">Bloco Administrativo</option>
+                  <option value="Bloco de Ensino">Bloco de Ensino</option>
+                  <option value="Bloco de Laboratórios">Bloco de Laboratórios</option>
+                  <option value="Hotel Tecnológico">Hotel Tecnológico</option>
+                  <option value="LAREN">LAREN</option>
+                  <option value="Refeitório">Refeitório</option>
+                  <option value="Área Externa / Quadra">Área Externa / Quadra</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>Sala / Ambiente Específico *</label>
+                <input type="text" id="osSala" placeholder="Ex: Banheiro 41, Sala 71, Lab 96, Guarita">
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Tipo de Serviço *</label>
+                <select id="osCategoria">
+                  <option value="Elétrico">⚡ Elétrico</option>
+                  <option value="Hidráulico">💧 Hidráulico</option>
+                  <option value="Pintura">🎨 Pintura</option>
+                  <option value="Ar Condicionado">❄️ Ar Condicionado</option>
+                  <option value="Limpeza">🧹 Limpeza</option>
+                  <option value="Manutenção Geral">🛠️ Manutenção Geral</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>Prioridade / Urgência *</label>
+                <select id="osUrgencia">
+                  <option value="Normal">Normal</option>
+                  <option value="Urgente">🚨 URGENTE</option>
+                </select>
+              </div>
             </div>
 
             <div class="form-group">
-              <label>Sala / Ambiente Específico *</label>
-              <input type="text" id="osSala" required placeholder="Ex: Sala 04, Cozinha, Banheiro">
+              <label>Ocorrência / Problema Principal *</label>
+              <select id="osProblemaPadrao" onchange="toggleProblemaOutro(this)"></select>
             </div>
 
-            <div class="form-group">
-              <label>Tipo de Serviço *</label>
-              <select id="osCategoria" required>
-                <option value="Elétrico">⚡ Elétrico</option>
-                <option value="Hidráulico">💧 Hidráulico</option>
-                <option value="Pintura">🎨 Pintura</option>
-                <option value="Ar Condicionado">❄️ Ar Condicionado</option>
-                <option value="Limpeza">🧹 Limpeza</option>
-                <option value="Manutenção Geral">🛠️ Manutenção Geral</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label>Prioridade / Urgência *</label>
-              <select id="osUrgencia" required>
-                <option value="Normal">Normal</option>
-                <option value="Urgente">🚨 URGENTE</option>
-              </select>
+            <div id="boxProblemaOutro" class="form-group hidden" style="background:#f0fdf4; padding:10px; border-radius:8px; border:1px dashed #059669;">
+              <label style="color:#065f46;">Nome da Nova Ocorrência (será salva na lista automaticamente) *</label>
+              <input type="text" id="osProblemaOutroTxt" placeholder="Ex: Bebedouro sem gelar, Portão travado...">
             </div>
 
             <div class="form-group">
               <label>Solicitante (Seu Nome) *</label>
-              <input type="text" id="osSolicitante" required placeholder="Ex: Prof. Carlos">
+              <input type="text" id="osSolicitante" placeholder="Ex: Prof. Carlos">
             </div>
 
             <div class="form-group">
-              <label>Resumo do Problema *</label>
-              <textarea id="osResumo" required rows="3" placeholder="Descreva brevemente o problema..."></textarea>
+              <label>Detalhes / Observações do Problema *</label>
+              <textarea id="osResumo" rows="3" placeholder="Descreva brevemente o problema..."></textarea>
             </div>
 
             <div class="form-group">
@@ -187,13 +231,52 @@
               <input type="file" id="osFoto" accept="image/*">
             </div>
 
-            <button type="submit" id="btnSalvarOS" class="btn">Enviar Ordem de Serviço</button>
-          </form>
+            <button type="button" id="btnSalvarOS" onclick="salvarNovaOS()" class="btn">Enviar Ordem de Serviço</button>
+          </div>
         </div>
       </section>
 
+      <!-- ABA 3: ESTOQUE (EXCLUSIVO GESTÃO) -->
+      <section id="sec-estoque" class="hidden">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+            <div>
+              <h2 style="font-size:16px; color:#065f46;">📦 Controle de Estoque & Ponto de Licitação</h2>
+              <p style="font-size:11px; color:#64748b; margin-top:2px;">
+                <span style="color:#059669; font-weight:bold;">● 100% Verde</span> &nbsp;|&nbsp;
+                <span style="color:#ca8a04; font-weight:bold;">● 75% Amarelo</span> &nbsp;|&nbsp;
+                <span style="color:#ea580c; font-weight:bold;">● 50% Laranja</span> &nbsp;|&nbsp;
+                <span style="color:#dc2626; font-weight:bold;">● 25% Vermelho (Licitar)</span>
+              </p>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" id="btnSeedEstoque" onclick="carregarCatalogoInicial()" class="btn btn-sm btn-blue hidden">⚡ Carregar Lista Padrão</button>
+              <button type="button" onclick="abrirModalNovoItemEstoque()" class="btn btn-sm">+ Cadastrar Item</button>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:10px;">
+            <input type="text" id="buscaEstoque" onkeyup="renderEstoque()" placeholder="🔍 Buscar item no estoque por nome ou categoria...">
+          </div>
+
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Material</th>
+                  <th>Saldo / Ponto Alerta</th>
+                  <th>Nível / Criticidade</th>
+                  <th style="text-align:right;">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tabelaEstoque"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 4: RELATÓRIO (EXCLUSIVO GESTÃO) -->
       <section id="sec-relatorio" class="hidden">
-        <!-- FILTRO MENSAL PARA SEPARAR OS RELATÓRIOS -->
         <div class="filtro-periodo-box no-print">
           <div style="display:flex; align-items:center; gap:8px;">
             <label for="filtroMesRelatorio" style="margin:0; font-size:12px; color:#065f46;">📅 Mês de Referência:</label>
@@ -205,10 +288,12 @@
         </div>
 
         <div class="sub-tabs no-print">
-          <button id="subtab-os" class="sub-tab-btn active" onclick="switchRelatorioTab('os')">📊 Relatório de O.S.</button>
-          <button id="subtab-mat" class="sub-tab-btn" onclick="switchRelatorioTab('materiais')">📦 Relatório de Materiais</button>
+          <button type="button" id="subtab-os" class="sub-tab-btn active" onclick="switchRelatorioTab('os')">📊 Relatório de O.S.</button>
+          <button type="button" id="subtab-ocorrencias" class="sub-tab-btn" onclick="switchRelatorioTab('ocorrencias')">🔍 Ocorrências & Gráficos</button>
+          <button type="button" id="subtab-mat" class="sub-tab-btn" onclick="switchRelatorioTab('materiais')">📦 Materiais Usados</button>
         </div>
 
+        <!-- SUB-ABA 1: RELATÓRIO DE O.S. -->
         <div id="rel-visao-os">
           <div class="stats-grid">
             <div class="stat-card">
@@ -228,68 +313,149 @@
           <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
               <h3 style="font-size:14px; color:#065f46;">Demandas (<span id="tituloMesOS"></span>)</h3>
-              <button onclick="window.print()" class="btn btn-sm btn-blue no-print">Imprimir / PDF</button>
+              <button type="button" onclick="window.print()" class="btn btn-sm btn-blue no-print">Imprimir / PDF</button>
             </div>
 
-            <table>
-              <thead>
-                <tr>
-                  <th>Data</th>
-                  <th>Local</th>
-                  <th>Serviço</th>
-                  <th>Urgência</th>
-                  <th>Situação</th>
-                </tr>
-              </thead>
-              <tbody id="tabelaRelatorio"></tbody>
-            </table>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Local</th>
+                    <th>Serviço / Ocorrência</th>
+                    <th>Urgência</th>
+                    <th>Situação</th>
+                  </tr>
+                </thead>
+                <tbody id="tabelaRelatorio"></tbody>
+              </table>
+            </div>
           </div>
         </div>
 
+        <!-- SUB-ABA 2: GRÁFICOS & RANKING DE OCORRÊNCIAS POR LOCAL -->
+        <div id="rel-visao-ocorrencias" class="hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 style="font-size:14px; color:#065f46;">Indicadores & Reincidências — <span id="tituloMesOcor"></span></h3>
+            <button type="button" onclick="window.print()" class="btn btn-sm btn-blue no-print">Imprimir / PDF</button>
+          </div>
+
+          <div class="charts-grid">
+            <div class="chart-box">
+              <h4 style="font-size:12px; color:#065f46; margin-bottom:8px;">📈 Ocorrências Mais Frequentes</h4>
+              <canvas id="chartOcorrencias" height="220"></canvas>
+            </div>
+            <div class="chart-box">
+              <h4 style="font-size:12px; color:#065f46; margin-bottom:8px;">🏢 Chamados por Bloco / Área</h4>
+              <canvas id="chartBlocos" height="220"></canvas>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="font-size:14px; color:#065f46; margin-bottom:4px;">Detalhamento por Ambiente / Sala / Banheiro</h3>
+            <p style="font-size:11px; color:#64748b; margin-bottom:10px;">Locais destacados em vermelho tiveram 2 ou mais ocorrências do mesmo problema no período.</p>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tipo de Ocorrência</th>
+                    <th style="width:65px; text-align:center;">Total</th>
+                    <th>Ambientes / Salas Onde Aconteceu</th>
+                  </tr>
+                </thead>
+                <tbody id="tabelaOcorrenciasLocais"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-ABA 3: RELATÓRIO DE MATERIAIS -->
         <div id="rel-visao-materiais" class="hidden">
           <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
               <h3 style="font-size:14px; color:#065f46;">Consumo de Materiais (<span id="tituloMesMat"></span>)</h3>
-              <button onclick="window.print()" class="btn btn-sm btn-blue no-print">Imprimir / PDF</button>
+              <button type="button" onclick="window.print()" class="btn btn-sm btn-blue no-print">Imprimir / PDF</button>
             </div>
-            <table>
-              <thead>
-                <tr>
-                  <th>Material</th>
-                  <th>Quantidade Total</th>
-                  <th>Último Local Aplicado</th>
-                </tr>
-              </thead>
-              <tbody id="tabelaMateriais"></tbody>
-            </table>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Material</th>
+                    <th>Quantidade / Uso</th>
+                    <th>Último Local Aplicado</th>
+                  </tr>
+                </thead>
+                <tbody id="tabelaMateriais"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
     </main>
 
+    <!-- MODAL 1: RESPOSTA DO OFICIAL DE MANUTENÇÃO -->
     <div id="modalTecnico" class="modal-overlay hidden">
       <div class="modal-card">
-        <h3 style="color:#065f46; margin-bottom:12px; font-size:16px;">🛠️ Resposta do Oficial de Manutenção</h3>
-        <form onsubmit="salvarRespostaTecnico(event)">
+        <h3 style="color:#065f46; margin-bottom:12px; font-size:16px;">🛠️ Concluir Ordem de Serviço</h3>
+        <div>
           <input type="hidden" id="modalKey">
           
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Ação Realizada *</label>
+              <select id="modalAcao">
+                <option value="Substituição / Troca">🔄 Substituição / Troca</option>
+                <option value="Reparo / Conserto">🔧 Reparo / Conserto</option>
+                <option value="Limpeza / Desobstrução">🧹 Limpeza / Desobstrução</option>
+                <option value="Instalação / Fixação">➕ Instalação / Fixação</option>
+                <option value="Vedação / Impermeabilização">🛡️ Vedação / Impermeabilização</option>
+                <option value="Ajuste / Regulagem">⚙️ Ajuste / Regulagem</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Especificação do Serviço *</label>
+              <select id="modalServicoPadrao" onchange="toggleServicoOutro(this)">
+                <option value="">Selecione o serviço...</option>
+                <optgroup label="Elétrica & Iluminação">
+                  <option value="Troca de lâmpada / luminária / reator">Troca de lâmpada / luminária / reator</option>
+                  <option value="Substituição de tomada / interruptor / disjuntor">Substituição de tomada / interruptor / disjuntor</option>
+                  <option value="Reparo em fiação / iluminação externa">Reparo em fiação / iluminação externa</option>
+                </optgroup>
+                <optgroup label="Hidráulica & Banheiros">
+                  <option value="Desentupimento de vaso sanitário / ralo / pia">Desentupimento de vaso sanitário / ralo / pia</option>
+                  <option value="Reparo de descarga / caixa acoplada / mictório">Reparo de descarga / caixa acoplada / mictório</option>
+                  <option value="Troca ou reparo de torneira / registro / sifão">Troca ou reparo de torneira / registro / sifão</option>
+                </optgroup>
+                <optgroup label="Climatização & Limpeza">
+                  <option value="Limpeza de condensadoras / filtros">Limpeza de condensadoras / filtros</option>
+                  <option value="Manutenção / desobstrução de dreno de ar-condicionado">Manutenção / desobstrução de dreno de ar-condicionado</option>
+                </optgroup>
+                <optgroup label="Ferragens, Telhado & Geral">
+                  <option value="Troca ou reparo de fechadura / porta / portão">Troca ou reparo de fechadura / porta / portão</option>
+                  <option value="Vedação / reparo de calha, telhado ou sacada">Vedação / reparo de calha, telhado ou sacada</option>
+                  <option value="Fixação de mobiliário / suporte / reparo civil">Fixação de mobiliário / suporte / reparo civil</option>
+                </optgroup>
+                <option value="__OUTRO_SERVICO__">✏️ Outro serviço (especificar)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="boxServicoOutro" class="form-group hidden">
+            <label>Descreva o Serviço Executado *</label>
+            <input type="text" id="modalServicoOutroTxt" placeholder="Ex: Substituição de boia da caixa d'água">
+          </div>
+
           <div class="form-group">
-            <label>Observações do Serviço Realizado *</label>
-            <textarea id="modalObs" required rows="3" placeholder="Ex: Substituído o disjuntor queimado por um novo de 20A."></textarea>
+            <label>Observações Complementares (Opcional)</label>
+            <textarea id="modalObs" rows="2" placeholder="Detalhes adicionais do atendimento..."></textarea>
           </div>
 
           <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px dashed #cbd5e1; margin-bottom:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <label style="color:#065f46; margin:0;">📦 Materiais Utilizados</label>
-              <button type="button" onclick="adicionarCampoMaterial()" class="btn btn-sm btn-blue">+ Adicionar Material</button>
+              <label style="color:#065f46; margin:0;">📦 Materiais Utilizados (Baixa Automática)</label>
+              <button type="button" onclick="adicionarCampoMaterial()" class="btn btn-sm btn-blue">+ Adicionar</button>
             </div>
-            
-            <div style="display:flex; gap:6px; margin-bottom:4px; font-size:11px; color:#64748b; font-weight:bold;">
-              <span style="flex:1;">Item / Material</span>
-              <span style="width:72px; text-align:center;">Qtd.</span>
-              <span style="width:38px;"></span>
-            </div>
-
             <div id="containerMateriaisDinamicos"></div>
           </div>
 
@@ -299,10 +465,82 @@
           </div>
 
           <div style="display:flex; gap:8px; margin-top:16px;">
-            <button type="submit" id="btnSalvarModal" class="btn">Concluir e Salvar</button>
-            <button type="button" onclick="fecharModal()" class="btn btn-red" style="width: auto;">Cancelar</button>
+            <button type="button" id="btnSalvarModal" onclick="salvarRespostaTecnico()" class="btn">Concluir e Salvar</button>
+            <button type="button" onclick="fecharModal('modalTecnico')" class="btn btn-red" style="width: auto;">Cancelar</button>
           </div>
-        </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 2: CADASTRAR NOVO ITEM NO ESTOQUE -->
+    <div id="modalNovoEstoque" class="modal-overlay hidden">
+      <div class="modal-card">
+        <h3 style="color:#065f46; margin-bottom:12px; font-size:16px;">➕ Cadastrar Item no Estoque</h3>
+        <div class="form-group">
+          <label>Nome / Especificação do Material *</label>
+          <input type="text" id="estNome" placeholder="Ex: Lâmpada Tubular LED 18W 6500K">
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Categoria *</label>
+            <select id="estCategoria">
+              <option value="Elétrica">⚡ Elétrica</option>
+              <option value="Hidráulica">💧 Hidráulica</option>
+              <option value="Ferragens">🔑 Ferragens</option>
+              <option value="Vedação & Adesivos">🛡️ Vedação & Adesivos</option>
+              <option value="Civil & Pintura">🧱 Civil & Pintura</option>
+              <option value="Climatização">❄️ Climatização</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Unidade *</label>
+            <select id="estUnidade">
+              <option value="un.">Unidade (un.)</option>
+              <option value="m">Metro (m)</option>
+              <option value="rolo">Rolo</option>
+              <option value="tubo">Tubo / Frasco</option>
+              <option value="cx">Caixa (cx)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Quantidade Inicial Recebida (100%) *</label>
+            <input type="number" id="estQtdAtual" min="0" step="any" placeholder="Ex: 100">
+          </div>
+          <div class="form-group">
+            <label>Alerta de Licitação (Qtd. Mínima) *</label>
+            <input type="number" id="estQtdMinAlerta" min="0" step="any" placeholder="Ex: 25">
+          </div>
+        </div>
+        <p style="font-size:11px; color:#64748b; margin-bottom:12px; background:#f8fafc; padding:8px; border-radius:6px; border:1px solid #e2e8f0;">
+          💡 Quando o saldo atingir o <strong>Alerta de Licitação</strong>, o item fica vermelho com o selo <strong>"INICIAR LICITAÇÃO"</strong>.
+        </p>
+        <div style="display:flex; gap:8px;">
+          <button type="button" id="btnSalvarNovoEstoque" onclick="salvarNovoItemEstoque()" class="btn">Salvar no Estoque</button>
+          <button type="button" onclick="fecharModal('modalNovoEstoque')" class="btn btn-red" style="width:auto;">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 3: REPOSIÇÃO / ENTRADA DE ESTOQUE -->
+    <div id="modalReporEstoque" class="modal-overlay hidden">
+      <div class="modal-card" style="max-width:420px;">
+        <h3 style="color:#065f46; margin-bottom:8px; font-size:16px;">📥 Entrada / Reposição de Estoque</h3>
+        <p id="reporItemNome" style="font-size:13px; font-weight:bold; color:#334155; margin-bottom:12px;"></p>
+        <input type="hidden" id="reporItemKey">
+        <div class="form-group">
+          <label>Quantidade que Entrou *</label>
+          <input type="number" id="reporQtdAdd" min="0.1" step="any" placeholder="Ex: 100">
+        </div>
+        <div class="form-group">
+          <label>Ajustar Alerta de Licitação (Qtd. Mínima) — Opcional</label>
+          <input type="number" id="reporNovaMin" min="0" step="any" placeholder="Deixe vazio para manter o alerta atual">
+        </div>
+        <div style="display:flex; gap:8px; margin-top:14px;">
+          <button type="button" id="btnConfirmarRepor" onclick="confirmarReposicaoEstoque()" class="btn">Confirmar Entrada</button>
+          <button type="button" onclick="fecharModal('modalReporEstoque')" class="btn btn-red" style="width:auto;">Cancelar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -311,6 +549,7 @@
     const PIN_GESTOR = "6789";  // Gestores
     const PIN_TECNICO = "1234"; // Oficial de Manutenção
 
+    // CONFIGURAÇÃO OFICIAL DO PROJETO: manutencao-cx
     const firebaseConfig = {
       apiKey: "AIzaSyB8mh9ZwCEubDx0IQy_b-ZbKTkO2HNbsV4",
       authDomain: "manutencao-cx.firebaseapp.com",
@@ -323,42 +562,204 @@
     };
 
     firebase.initializeApp(firebaseConfig);
+    
     const db = firebase.database().ref('demandas');
+    const dbTiposOcorrencia = firebase.database().ref('tipos_ocorrencia');
+    const dbEstoque = firebase.database().ref('estoque_cx');
+
+    const OCORRENCIAS_BASE = [
+      { grupo: "Elétrica & Iluminação", nome: "Lâmpada / Luminária queimada" },
+      { grupo: "Elétrica & Iluminação", nome: "Iluminação externa / Poste / Guarita" },
+      { grupo: "Elétrica & Iluminação", nome: "Tomada / Interruptor / Disjuntor" },
+      { grupo: "Hidráulica & Banheiros", nome: "Vaso sanitário / Ralo entupido" },
+      { grupo: "Hidráulica & Banheiros", nome: "Descarga / Caixa acoplada / Mictório" },
+      { grupo: "Hidráulica & Banheiros", nome: "Vazamento em torneira / pia / cano" },
+      { grupo: "Hidráulica & Banheiros", nome: "Cavalete geral / Falta de água" },
+      { grupo: "Climatização & Limpeza", nome: "Limpeza de condensadoras / Ar-condicionado" },
+      { grupo: "Climatização & Limpeza", nome: "Ar-condicionado não gela / pingando" },
+      { grupo: "Estrutura, Portas & Telhado", nome: "Fechadura / Porta / Portão danificado" },
+      { grupo: "Estrutura, Portas & Telhado", nome: "Goteira / Telhado / Calha / Sacada" },
+      { grupo: "Estrutura, Portas & Telhado", nome: "Reparo em sala / mobiliário / pintura" }
+    ];
+
+    const CATALOGO_ESTOQUE_INICIAL = [
+      { nome: "Lâmpada Tubular LED 18W 6500K", categoria: "Elétrica", unidade: "un.", qtd: 40, max: 40, minAlerta: 10 },
+      { nome: "Lâmpada Bulbo LED 15W 6500K", categoria: "Elétrica", unidade: "un.", qtd: 20, max: 20, minAlerta: 5 },
+      { nome: "Painel Plafon LED Embutir 24W", categoria: "Elétrica", unidade: "un.", qtd: 12, max: 12, minAlerta: 3 },
+      { nome: "Tomada 2P+T 10A/20A (Conjunto)", categoria: "Elétrica", unidade: "un.", qtd: 16, max: 16, minAlerta: 4 },
+      { nome: "Interruptor Simples / Paralelo", categoria: "Elétrica", unidade: "un.", qtd: 16, max: 16, minAlerta: 4 },
+      { nome: "Disjuntor DIN Monopolar 20A", categoria: "Elétrica", unidade: "un.", qtd: 12, max: 12, minAlerta: 3 },
+      { nome: "Fita Isolante Preta 20m", categoria: "Elétrica", unidade: "rolo", qtd: 8, max: 8, minAlerta: 2 },
+      { nome: "Reparo Completo Válvula / Caixa Acoplada", categoria: "Hidráulica", unidade: "un.", qtd: 12, max: 12, minAlerta: 3 },
+      { nome: "Torneira de Mesa / Parede 1/2\"", categoria: "Hidráulica", unidade: "un.", qtd: 8, max: 8, minAlerta: 2 },
+      { nome: "Sifão Sanfonado Universal", categoria: "Hidráulica", unidade: "un.", qtd: 12, max: 12, minAlerta: 3 },
+      { nome: "Engate Flexível Malha Aço 40cm", categoria: "Hidráulica", unidade: "un.", qtd: 12, max: 12, minAlerta: 3 },
+      { nome: "Fita Veda Rosca 18mm x 25m", categoria: "Hidráulica", unidade: "rolo", qtd: 12, max: 12, minAlerta: 3 },
+      { nome: "Adesivo Plástico PVC 175g", categoria: "Hidráulica", unidade: "tubo", qtd: 4, max: 4, minAlerta: 1 },
+      { nome: "Fechadura Interna / Externa Completa", categoria: "Ferragens", unidade: "un.", qtd: 8, max: 8, minAlerta: 2 },
+      { nome: "Silicone Acético Incolor 280g", categoria: "Vedação & Adesivos", unidade: "tubo", qtd: 8, max: 8, minAlerta: 2 },
+      { nome: "Manta Asfáltica Adesiva Aluminizada 10cm", categoria: "Vedação & Adesivos", unidade: "rolo", qtd: 4, max: 4, minAlerta: 1 }
+    ];
+
+    let tiposCustomizados = [];
+    let estoqueList = [];
+    let demandasList = [];
+    let chartOcorInstance = null;
+    let chartBlocoInstance = null;
 
     let usuarioAtual = localStorage.getItem('ifms_user_role') || null;
 
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function(regs) {
+        for (let reg of regs) { reg.unregister(); }
+      });
+    }
+
+    function garantirSessaoFirebase(callback, onError) {
+      if (firebase.auth().currentUser) {
+        conectarDadosRealtime();
+        if (callback) callback();
+      } else {
+        firebase.auth().signInAnonymously()
+          .then(function() {
+            conectarDadosRealtime();
+            if (callback) callback();
+          })
+          .catch(function(err) {
+            alert("Erro de autenticação no Firebase: " + err.message);
+            if (onError) onError(err);
+          });
+      }
+    }
+
+    function conectarDadosRealtime() {
+      dbTiposOcorrencia.off();
+      dbTiposOcorrencia.on('value', function(snap) {
+        tiposCustomizados = [];
+        var val = snap.val();
+        if (val) {
+          Object.keys(val).forEach(function(k) {
+            if (val[k] && val[k].nome) tiposCustomizados.push(val[k].nome);
+          });
+        }
+        popularSelectOcorrencias();
+      });
+
+      dbEstoque.off();
+      dbEstoque.on('value', function(snap) {
+        estoqueList = [];
+        var val = snap.val();
+        if (val) {
+          Object.keys(val).forEach(function(k) {
+            estoqueList.push({ ...val[k], key: k });
+          });
+          estoqueList.sort(function(a, b) { return (a.nome || '').localeCompare(b.nome || ''); });
+        }
+        var btnSeed = document.getElementById('btnSeedEstoque');
+        if (btnSeed) {
+          if (estoqueList.length === 0) btnSeed.classList.remove('hidden');
+          else btnSeed.classList.add('hidden');
+        }
+        renderEstoque();
+      });
+
+      db.off();
+      db.on('value', function(snapshot) {
+        demandasList = [];
+        var data = snapshot.val();
+        if (data) {
+          Object.keys(data).forEach(function(key) {
+            var item = data[key];
+            item.key = key;
+            demandasList.unshift(item);
+          });
+        }
+        renderDemandas();
+        renderRelatorio();
+      }, function(err) {
+        alert("Erro ao ler demandas do banco: " + err.message);
+      });
+    }
+
     window.onload = function() {
+      popularSelectOcorrencias();
       if (usuarioAtual) {
-        carregarInterfacePorPerfil(usuarioAtual);
+        garantirSessaoFirebase(function() {
+          carregarInterfacePorPerfil(usuarioAtual);
+        });
       }
     };
 
+    function popularSelectOcorrencias() {
+      var sel = document.getElementById('osProblemaPadrao');
+      if (!sel) return;
+      var atual = sel.value;
+
+      var grupos = {};
+      OCORRENCIAS_BASE.forEach(function(item) {
+        if (!grupos[item.grupo]) grupos[item.grupo] = [];
+        grupos[item.grupo].push(item.nome);
+      });
+
+      var html = '<option value="">Selecione o que ocorreu...</option>';
+      Object.keys(grupos).forEach(function(g) {
+        html += '<optgroup label="' + g + '">';
+        grupos[g].forEach(function(nome) {
+          html += '<option value="' + nome + '">' + nome + '</option>';
+        });
+        html += '</optgroup>';
+      });
+
+      if (tiposCustomizados.length > 0) {
+        html += '<optgroup label="Ocorrências Criadas pela Equipe">';
+        tiposCustomizados.forEach(function(nome) {
+          html += '<option value="' + nome + '">' + nome + '</option>';
+        });
+        html += '</optgroup>';
+      }
+
+      html += '<option value="__OUTRO__">➕ Criar nova ocorrência manual...</option>';
+      sel.innerHTML = html;
+      if (atual) sel.value = atual;
+    }
+
     function autenticarPin(e) {
       e.preventDefault();
-      const pin = document.getElementById('inputPin').value;
+      const pin = document.getElementById('inputPin').value.trim();
       const manterConectado = document.getElementById('chkLembrar').checked;
       
       var role = null;
-      if (pin === PIN_GESTOR) {
-        role = 'gestor';
-      } else if (pin === PIN_TECNICO) {
-        role = 'tecnico';
-      } else {
+      if (pin === PIN_GESTOR) role = 'gestor';
+      else if (pin === PIN_TECNICO) role = 'tecnico';
+      else {
         alert("PIN incorreto!");
         document.getElementById('inputPin').value = '';
         return;
       }
 
-      usuarioAtual = role;
-      if (manterConectado) {
-        localStorage.setItem('ifms_user_role', role);
-      }
-      carregarInterfacePorPerfil(role);
+      var btn = document.getElementById('btnEntrarPin');
+      btn.disabled = true;
+      btn.innerText = "Conectando...";
+
+      garantirSessaoFirebase(function() {
+        btn.disabled = false;
+        btn.innerText = "Entrar";
+        usuarioAtual = role;
+        if (manterConectado) localStorage.setItem('ifms_user_role', role);
+        carregarInterfacePorPerfil(role);
+      }, function() {
+        btn.disabled = false;
+        btn.innerText = "Entrar";
+      });
     }
 
     function fazerLogout() {
       localStorage.removeItem('ifms_user_role');
       usuarioAtual = null;
+      db.off();
+      dbEstoque.off();
+      dbTiposOcorrencia.off();
+      firebase.auth().signOut();
       document.getElementById('app-main').className = 'hidden';
       document.getElementById('sec-login').className = 'login-container';
       document.getElementById('inputPin').value = '';
@@ -370,31 +771,29 @@
       document.getElementById('app-main').className = '';
 
       const btnNova = document.getElementById('tab-nova');
+      const btnEstoque = document.getElementById('tab-estoque');
       const btnRelatorio = document.getElementById('tab-relatorio');
       const labelPerfil = document.getElementById('labelPerfil');
 
       if (role === 'tecnico') {
         labelPerfil.innerText = "Oficial de Manutenção";
         btnNova.style.display = 'none';
+        btnEstoque.style.display = 'none';
         btnRelatorio.style.display = 'none';
-        document.getElementById('tab-demandas').style.width = '100%';
         switchTab('demandas');
       } else {
         labelPerfil.innerText = "Gestão / Coordenação";
         btnNova.style.display = 'block';
+        btnEstoque.style.display = 'block';
         btnRelatorio.style.display = 'block';
-        document.getElementById('tab-demandas').style.width = '33.33%';
         switchTab('demandas');
       }
 
       renderDemandas();
+      renderEstoque();
     }
 
     let deferredPrompt;
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(function(e) { console.log(e); });
-    }
-
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
@@ -413,22 +812,6 @@
         });
       }
     }
-
-    var demandasList = [];
-
-    db.on('value', function(snapshot) {
-      demandasList = [];
-      var data = snapshot.val();
-      if (data) {
-        Object.keys(data).forEach(function(key) {
-          var item = data[key];
-          item.key = key;
-          demandasList.unshift(item);
-        });
-      }
-      renderDemandas();
-      renderRelatorio();
-    });
 
     function comprimirFoto(file, callback) {
       if (!file) { callback(''); return; }
@@ -457,35 +840,290 @@
     }
 
     function switchTab(tab) {
-      document.getElementById('sec-demandas').className = 'hidden';
-      document.getElementById('sec-nova').className = 'hidden';
-      document.getElementById('sec-relatorio').className = 'hidden';
-
-      document.getElementById('tab-demandas').className = 'tab-btn';
-      document.getElementById('tab-nova').className = 'tab-btn';
-      document.getElementById('tab-relatorio').className = 'tab-btn';
-
-      document.getElementById('sec-' + tab).className = '';
-      document.getElementById('tab-' + tab).className = 'tab-btn active';
-
-      if (tab === 'relatorio') {
-        renderRelatorio();
+      if (usuarioAtual === 'tecnico' && tab !== 'demandas') {
+        tab = 'demandas';
       }
+
+      ['demandas', 'nova', 'estoque', 'relatorio'].forEach(function(t) {
+        document.getElementById('sec-' + t).className = (t === tab) ? '' : 'hidden';
+        var btn = document.getElementById('tab-' + t);
+        if (btn) btn.className = 'tab-btn' + (t === tab ? ' active' : '');
+      });
+      if (tab === 'relatorio') renderRelatorio();
+      if (tab === 'estoque') renderEstoque();
     }
 
     function switchRelatorioTab(sub) {
       document.getElementById('rel-visao-os').className = sub === 'os' ? '' : 'hidden';
+      document.getElementById('rel-visao-ocorrencias').className = sub === 'ocorrencias' ? '' : 'hidden';
       document.getElementById('rel-visao-materiais').className = sub === 'materiais' ? '' : 'hidden';
 
       document.getElementById('subtab-os').className = 'sub-tab-btn' + (sub === 'os' ? ' active' : '');
+      document.getElementById('subtab-ocorrencias').className = 'sub-tab-btn' + (sub === 'ocorrencias' ? ' active' : '');
       document.getElementById('subtab-mat').className = 'sub-tab-btn' + (sub === 'materiais' ? ' active' : '');
+
+      if (sub === 'ocorrencias') renderRelatorio();
+    }
+
+    function toggleProblemaOutro(sel) {
+      var box = document.getElementById('boxProblemaOutro');
+      var inp = document.getElementById('osProblemaOutroTxt');
+      if (sel.value === '__OUTRO__') {
+        box.classList.remove('hidden');
+        inp.focus();
+      } else {
+        box.classList.add('hidden');
+        inp.value = '';
+      }
+    }
+
+    function toggleServicoOutro(sel) {
+      var box = document.getElementById('boxServicoOutro');
+      var inp = document.getElementById('modalServicoOutroTxt');
+      if (sel.value === '__OUTRO_SERVICO__') {
+        box.classList.remove('hidden');
+        inp.focus();
+      } else {
+        box.classList.add('hidden');
+        inp.value = '';
+      }
+    }
+
+    // ==================== GESTÃO DE ESTOQUE & ALERTA DE LICITAÇÃO ====================
+    function calcularCriticidade(item) {
+      var atual = Number(item.qtd || 0);
+      var loteTotal = (item.max && Number(item.max) > 0) ? Number(item.max) : (atual > 0 ? atual : 1);
+      var minAlerta = (item.minAlerta !== undefined && item.minAlerta !== null) ? Number(item.minAlerta) : Math.ceil(loteTotal * 0.25);
+
+      var pct = Math.round((atual / loteTotal) * 100);
+      if (pct > 100) pct = 100;
+      if (pct < 0) pct = 0;
+
+      var precisaLicitar = atual <= minAlerta;
+
+      if (precisaLicitar || pct <= 25) {
+        return { pct: pct, cor: '#dc2626', bg: '#fee2e2', texto: '#991b1b', precisaLicitar: true };
+      } else if (pct <= 50) {
+        return { pct: pct, cor: '#f97316', bg: '#ffedd5', texto: '#9a3412', precisaLicitar: false };
+      } else if (pct <= 75) {
+        return { pct: pct, cor: '#eab308', bg: '#fef9c3', texto: '#854d0e', precisaLicitar: false };
+      } else {
+        return { pct: pct, cor: '#059669', bg: '#d1fae5', texto: '#065f46', precisaLicitar: false };
+      }
+    }
+
+    function carregarCatalogoInicial() {
+      if (!confirm("Deseja carregar a lista padrão de 16 materiais no Estoque?")) return;
+      garantirSessaoFirebase(function() {
+        CATALOGO_ESTOQUE_INICIAL.forEach(function(item) {
+          dbEstoque.push(item).catch(function(err) {
+            alert("Erro ao salvar catálogo: " + err.message);
+          });
+        });
+      });
+    }
+
+    function abrirModalNovoItemEstoque() {
+      document.getElementById('estNome').value = '';
+      document.getElementById('estQtdAtual').value = '';
+      document.getElementById('estQtdMinAlerta').value = '';
+      document.getElementById('modalNovoEstoque').className = 'modal-overlay';
+    }
+
+    function salvarNovoItemEstoque() {
+      var nome = document.getElementById('estNome').value.trim();
+      var categoria = document.getElementById('estCategoria').value;
+      var unidade = document.getElementById('estUnidade').value;
+      var qtdRaw = document.getElementById('estQtdAtual').value;
+      var minRaw = document.getElementById('estQtdMinAlerta').value;
+
+      if (!nome) {
+        alert("Digite o nome do material.");
+        document.getElementById('estNome').focus();
+        return;
+      }
+      if (qtdRaw === '' || minRaw === '') {
+        alert("Preencha a Quantidade Inicial e o Alerta de Licitação.");
+        return;
+      }
+
+      var qtd = parseFloat(qtdRaw) || 0;
+      var minAlerta = parseFloat(minRaw) || 0;
+
+      var btn = document.getElementById('btnSalvarNovoEstoque');
+      btn.disabled = true;
+      btn.innerText = "Salvando...";
+
+      garantirSessaoFirebase(function() {
+        dbEstoque.push({
+          nome: nome,
+          categoria: categoria,
+          unidade: unidade,
+          qtd: qtd,
+          max: qtd > 0 ? qtd : 1,
+          minAlerta: minAlerta
+        }).then(function() {
+          btn.disabled = false;
+          btn.innerText = "Salvar no Estoque";
+          fecharModal('modalNovoEstoque');
+        }).catch(function(err) {
+          btn.disabled = false;
+          btn.innerText = "Salvar no Estoque";
+          alert("Erro ao salvar no Firebase: " + err.message);
+        });
+      }, function() {
+        btn.disabled = false;
+        btn.innerText = "Salvar no Estoque";
+      });
+    }
+
+    function abrirModalReporEstoque(key) {
+      var item = estoqueList.find(function(x) { return x.key === key; });
+      if (!item) return;
+      document.getElementById('reporItemKey').value = key;
+      document.getElementById('reporItemNome').innerText = item.nome + ' (Saldo atual: ' + item.qtd + ' ' + (item.unidade || 'un.') + ')';
+      document.getElementById('reporQtdAdd').value = '';
+      document.getElementById('reporNovaMin').value = '';
+      document.getElementById('modalReporEstoque').className = 'modal-overlay';
+    }
+
+    function confirmarReposicaoEstoque() {
+      var key = document.getElementById('reporItemKey').value;
+      var item = estoqueList.find(function(x) { return x.key === key; });
+      if (!item) return;
+
+      var add = parseFloat(document.getElementById('reporQtdAdd').value);
+      if (isNaN(add) || add <= 0) {
+        alert("Informe uma quantidade válida para adicionar.");
+        return;
+      }
+
+      var btn = document.getElementById('btnConfirmarRepor');
+      btn.disabled = true;
+      btn.innerText = "Salvando...";
+
+      var novaQtd = Number(item.qtd || 0) + add;
+      var novoMax = Math.max(Number(item.max || 0), novaQtd);
+
+      var novaMinInput = parseFloat(document.getElementById('reporNovaMin').value);
+      var minAtual = (item.minAlerta !== undefined && item.minAlerta !== null) ? Number(item.minAlerta) : Math.ceil(novoMax * 0.25);
+      var novaMin = (!isNaN(novaMinInput) && novaMinInput >= 0) ? novaMinInput : minAtual;
+
+      garantirSessaoFirebase(function() {
+        dbEstoque.child(key).update({
+          qtd: novaQtd,
+          max: novoMax,
+          minAlerta: novaMin
+        }).then(function() {
+          btn.disabled = false;
+          btn.innerText = "Confirmar Entrada";
+          fecharModal('modalReporEstoque');
+        }).catch(function(err) {
+          btn.disabled = false;
+          btn.innerText = "Confirmar Entrada";
+          alert("Erro ao atualizar estoque: " + err.message);
+        });
+      }, function() {
+        btn.disabled = false;
+        btn.innerText = "Confirmar Entrada";
+      });
+    }
+
+    function excluirItemEstoque(key) {
+      if (confirm("Remover este item do estoque?")) {
+        dbEstoque.child(key).remove();
+      }
+    }
+
+    function renderEstoque() {
+      var tb = document.getElementById('tabelaEstoque');
+      if (!tb) return;
+
+      var termo = (document.getElementById('buscaEstoque') ? document.getElementById('buscaEstoque').value : '').toLowerCase().trim();
+      var filtrados = estoqueList.filter(function(item) {
+        return !termo || (item.nome || '').toLowerCase().indexOf(termo) !== -1 || (item.categoria || '').toLowerCase().indexOf(termo) !== -1;
+      });
+
+      if (filtrados.length === 0) {
+        tb.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:18px;">Nenhum material encontrado no estoque.</td></tr>';
+        return;
+      }
+
+      tb.innerHTML = filtrados.map(function(item) {
+        var crit = calcularCriticidade(item);
+        var un = item.unidade || 'un.';
+        var minExib = (item.minAlerta !== undefined && item.minAlerta !== null) ? item.minAlerta : '-';
+        var tagLic = crit.precisaLicitar ? '<br><span class="tag-licitacao">🚨 INICIAR LICITAÇÃO</span>' : '';
+
+        return '<tr>' +
+          '<td>' +
+            '<strong>' + item.nome + '</strong>' +
+            '<div style="color:#64748b; font-size:11px;">' + (item.categoria || '') + '</div>' +
+            tagLic +
+          '</td>' +
+          '<td style="white-space:nowrap;">' +
+            '<strong style="font-size:13px;">' + item.qtd + ' ' + un + '</strong>' +
+            '<div style="color:#64748b; font-size:11px;">Alerta em: ≤ ' + minExib + ' ' + un + '</div>' +
+          '</td>' +
+          '<td>' +
+            '<div class="crit-wrapper">' +
+              '<div class="crit-track"><div class="crit-fill" style="width:' + crit.pct + '%; background:' + crit.cor + ';"></div></div>' +
+              '<span class="crit-badge" style="background:' + crit.bg + '; color:' + crit.texto + ';">' + crit.pct + '%</span>' +
+            '</div>' +
+          '</td>' +
+          '<td style="text-align:right; white-space:nowrap;">' +
+            '<button type="button" onclick="abrirModalReporEstoque(\'' + item.key + '\')" class="btn btn-sm btn-blue" title="Registrar nova entrada">+ Repor</button>' +
+            (usuarioAtual === 'gestor' ? '<button type="button" onclick="excluirItemEstoque(\'' + item.key + '\')" class="btn btn-sm btn-red" title="Excluir">X</button>' : '') +
+          '</td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    // ==================== CLASSIFICAÇÃO DE OCORRÊNCIAS E LOCAIS ====================
+    function identificarTipoOcorrencia(d) {
+      if (d.problemaTipo && d.problemaTipo.trim() !== '') {
+        return d.problemaTipo.trim();
+      }
+      var txt = ((d.resumo || '') + ' ' + (d.obsTecnico || '') + ' ' + (d.sala || '') + ' ' + (d.categoria || '')).toLowerCase();
+      
+      if (txt.indexOf('condensadora') !== -1) return 'Limpeza de condensadoras / Ar-condicionado';
+      if (txt.indexOf('entup') !== -1 || txt.indexOf('vaso') !== -1 || txt.indexOf('privada') !== -1 || txt.indexOf('ralo') !== -1) return 'Vaso sanitário / Ralo entupido';
+      if (txt.indexOf('descarga') !== -1 || txt.indexOf('mictorio') !== -1 || txt.indexOf('mictório') !== -1 || txt.indexOf('caixa acoplada') !== -1) return 'Descarga / Caixa acoplada / Mictório';
+      if (txt.indexOf('cavalete') !== -1 || txt.indexOf('falta de agua') !== -1 || txt.indexOf('falta de água') !== -1) return 'Cavalete geral / Falta de água';
+      if (txt.indexOf('torneira') !== -1 || txt.indexOf('vazamento') !== -1 || txt.indexOf('cano') !== -1 || txt.indexOf('pia') !== -1 || txt.indexOf('sifão') !== -1 || txt.indexOf('sifao') !== -1) return 'Vazamento em torneira / pia / cano';
+      if (txt.indexOf('poste') !== -1 || txt.indexOf('guarita') !== -1 || txt.indexOf('patio') !== -1 || txt.indexOf('pátio') !== -1) return 'Iluminação externa / Poste / Guarita';
+      if (txt.indexOf('lampada') !== -1 || txt.indexOf('lâmpada') !== -1 || txt.indexOf('luminaria') !== -1 || txt.indexOf('luminária') !== -1 || txt.indexOf('luz') !== -1 || txt.indexOf('queimad') !== -1) return 'Lâmpada / Luminária queimada';
+      if (txt.indexOf('tomada') !== -1 || txt.indexOf('interruptor') !== -1 || txt.indexOf('disjuntor') !== -1 || d.categoria === 'Elétrico') return 'Tomada / Interruptor / Disjuntor';
+      if (txt.indexOf('telhado') !== -1 || txt.indexOf('goteira') !== -1 || txt.indexOf('infiltr') !== -1 || txt.indexOf('calha') !== -1 || txt.indexOf('sacada') !== -1) return 'Goteira / Telhado / Calha / Sacada';
+      if (txt.indexOf('portao') !== -1 || txt.indexOf('portão') !== -1 || txt.indexOf('porta') !== -1 || txt.indexOf('fechadura') !== -1 || txt.indexOf('janela') !== -1) return 'Fechadura / Porta / Portão danificado';
+      if (txt.indexOf('ar condicionado') !== -1 || txt.indexOf('ar-condicionado') !== -1 || txt.indexOf('gela') !== -1 || d.categoria === 'Ar Condicionado') return 'Ar-condicionado não gela / pingando';
+      if (d.categoria === 'Hidráulico') return 'Manutenção Hidráulica (Banheiro / Rede)';
+      return 'Reparo em sala / mobiliário / pintura';
+    }
+
+    function normalizarNomeAmbiente(bloco, sala) {
+      var s = (sala || 'Geral').trim();
+      var sLow = s.toLowerCase();
+
+      if (sLow === '41' || sLow === 'banheiro 41') s = 'Banheiro 41';
+      else if (sLow === '64' || sLow === 'banheiro 64') s = 'Banheiro 64';
+      else if (sLow === '61' || sLow === 'banheiro 61') s = 'Banheiro 61';
+      else if (sLow === '63' || sLow === 'banheiro 63') s = 'Banheiro 63';
+      else if (sLow === '42' || sLow === 'banheiro 42') s = 'Banheiro 42';
+      else if (sLow === 'condensadoras') s = 'Condensadoras';
+      else if (sLow === 'guarita') s = 'Guarita';
+      else if (sLow === 'lab 96' || sLow === '96') s = 'Lab 96';
+      else if (sLow === '71' || sLow === 'sala 71') s = 'Sala 71';
+      else s = s.charAt(0).toUpperCase() + s.slice(1);
+
+      return (bloco || 'Local') + ' - ' + s;
     }
 
     function formatarListaMateriais(d) {
       if (Array.isArray(d.materiais)) {
         return d.materiais.map(function(m) {
           if (typeof m === 'object' && m !== null) {
-            return m.nome + ' (' + (m.qtd || 1) + 'x)';
+            return m.modo === 'Parcial' ? (m.nome + ' (uso parcial)') : (m.nome + ' (' + (m.qtd || 1) + 'x)');
           }
           return m;
         }).join(', ');
@@ -493,6 +1131,7 @@
       return [d.mat1, d.mat2, d.mat3].filter(Boolean).join(', ');
     }
 
+    // ==================== DEMANDAS ====================
     function renderDemandas() {
       var container = document.getElementById('listaDemandas');
       if (!container) return;
@@ -505,10 +1144,29 @@
 
       for (var i = 0; i < demandasList.length; i++) {
         var d = demandasList[i];
-        var badgeType = d.status === 'Em Andamento' ? 'Andamento' : (d.status === 'Impedido/Pausado' ? 'Impedido' : (d.status === 'Concluído' ? 'Concluido' : 'Pendente'));
+        var stNorm = (d.status || 'Pendente').trim().toLowerCase();
+        var isConcluido = (stNorm === 'concluído' || stNorm === 'concluido');
+        var isEmAndamento = (stNorm === 'em andamento' || stNorm === 'andamento');
+        var isImpedido = (stNorm === 'impedido/pausado' || stNorm === 'impedido' || stNorm === 'pausado');
+
+        var badgeType = isEmAndamento ? 'Andamento' : (isImpedido ? 'Impedido' : (isConcluido ? 'Concluido' : 'Pendente'));
+        var statusExib = d.status || 'Pendente';
         var urgClass = d.urgencia === 'Urgente' ? 'urgencia-urgente' : 'urgencia-normal';
         
         var listaMats = formatarListaMateriais(d);
+        var tituloOcorrencia = d.problemaTipo ? (' — ' + d.problemaTipo) : '';
+
+        var botoesAcao = '';
+        if (!isConcluido) {
+          if (!isEmAndamento) {
+            botoesAcao += '<button type="button" onclick="mudarStatus(\'' + d.key + '\', \'Em Andamento\')" class="btn btn-sm btn-blue">▶ Iniciar</button>';
+          }
+          botoesAcao += '<button type="button" onclick="pausar(\'' + d.key + '\')" class="btn btn-sm btn-amber">Pausar</button>';
+          botoesAcao += '<button type="button" onclick="abrirModalTecnico(\'' + d.key + '\')" class="btn btn-sm">Concluir</button>';
+        }
+        if (usuarioAtual === 'gestor') {
+          botoesAcao += '<button type="button" onclick="excluir(\'' + d.key + '\')" class="btn btn-sm btn-red">X</button>';
+        }
 
         var card = document.createElement('div');
         card.className = 'card';
@@ -516,17 +1174,18 @@
           '<div style="display:flex; justify-content:space-between; margin-bottom:8px; align-items:center;">' +
             '<div>' +
               '<strong style="color:#065f46; font-size:13px;">' + d.bloco + ' - ' + d.sala + '</strong> ' +
-              '<span class="' + urgClass + '">' + d.urgencia + '</span>' +
+              '<span class="' + urgClass + '">' + (d.urgencia || 'Normal') + '</span>' +
             '</div>' +
-            '<span class="badge badge-' + badgeType + '">' + d.status + '</span>' +
+            '<span class="badge badge-' + badgeType + '">' + statusExib + '</span>' +
           '</div>' +
-          '<p style="font-size:14px; font-weight:bold; margin-bottom:4px;">' + d.categoria + '</p>' +
+          '<p style="font-size:14px; font-weight:bold; margin-bottom:4px;">' + d.categoria + tituloOcorrencia + '</p>' +
           '<p style="font-size:13px; color:#475569; background:#f8fafc; padding:8px; border-radius:6px; margin-bottom:8px;">' + d.resumo + '</p>' +
           (d.foto ? '<div style="margin-bottom:8px;"><p style="font-size:11px; color:#64748b;">Foto do Problema:</p><img src="' + d.foto + '" class="img-preview" /></div>' : '') +
           
-          ((d.obsTecnico || listaMats || d.fotoTecnico) ? 
+          ((d.servicoExecutado || d.obsTecnico || listaMats || d.fotoTecnico) ? 
             '<div class="tech-box">' +
               '<p style="font-size:12px; font-weight:bold; color:#065f46; margin-bottom:4px;">🛠️ Parecer da Manutenção:</p>' +
+              (d.servicoExecutado ? '<p style="font-size:12px; font-weight:bold; color:#064e3b; margin-bottom:4px;">' + d.servicoExecutado + '</p>' : '') +
               (d.obsTecnico ? '<p style="font-size:12px; color:#334155; margin-bottom:4px;">' + d.obsTecnico + '</p>' : '') +
               (listaMats ? '<p style="font-size:12px; color:#059669;"><strong>Materiais Usados:</strong> ' + listaMats + '</p>' : '') +
               (d.fotoTecnico ? '<div style="margin-top:6px;"><p style="font-size:11px; color:#64748b;">Foto do Serviço Finalizado:</p><img src="' + d.fotoTecnico + '" class="img-preview" /></div>' : '') +
@@ -534,50 +1193,102 @@
           : '') +
 
           (d.motivoPausa ? '<p style="font-size:12px; color:#dc2626; margin-top:8px;"><strong>Motivo da Pausa:</strong> ' + d.motivoPausa + '</p>' : '') +
-          '<div style="font-size:11px; color:#94a3b8; display:flex; justify-content:space-between; align-items:center; margin-top:10px;">' +
+          '<div style="font-size:11px; color:#94a3b8; display:flex; justify-content:space-between; align-items:center; margin-top:10px; flex-wrap:wrap; gap:6px;">' +
             '<span>' + d.solicitante + ' (' + d.data + ')</span>' +
-            '<div>' +
-              (d.status === 'Pendente' ? '<button onclick="mudarStatus(\'' + d.key + '\', \'Em Andamento\')" class="btn btn-sm btn-blue">Iniciar</button>' : '') +
-              (d.status === 'Em Andamento' || d.status === 'Impedido/Pausado' ? '<button onclick="pausar(\'' + d.key + '\')" class="btn btn-sm btn-amber">Pausar</button><button onclick="abrirModalTecnico(\'' + d.key + '\')" class="btn btn-sm">Concluir / Registrar</button>' : '') +
-              (usuarioAtual === 'gestor' ? '<button onclick="excluir(\'' + d.key + '\')" class="btn btn-sm btn-red">X</button>' : '') +
-            '</div>' +
+            '<div>' + botoesAcao + '</div>' +
           '</div>';
         container.appendChild(card);
       }
     }
 
-    function salvarNovaOS(e) {
-      e.preventDefault();
+    function salvarNovaOS() {
+      var bloco = document.getElementById('osBloco').value.trim();
+      var sala = document.getElementById('osSala').value.trim();
+      var categoria = document.getElementById('osCategoria').value;
+      var probSel = document.getElementById('osProblemaPadrao').value;
+      var probOutro = document.getElementById('osProblemaOutroTxt').value.trim();
+      var urgencia = document.getElementById('osUrgencia').value;
+      var solicitante = document.getElementById('osSolicitante').value.trim();
+      var resumo = document.getElementById('osResumo').value.trim();
+
+      if (!bloco) {
+        alert("Selecione o Bloco / Local.");
+        document.getElementById('osBloco').focus();
+        return;
+      }
+      if (!sala) {
+        alert("Informe a Sala / Ambiente Específico.");
+        document.getElementById('osSala').focus();
+        return;
+      }
+      if (!probSel) {
+        alert("Selecione a Ocorrência / Problema Principal.");
+        document.getElementById('osProblemaPadrao').focus();
+        return;
+      }
+      if (probSel === '__OUTRO__' && !probOutro) {
+        alert("Digite o nome da nova ocorrência.");
+        document.getElementById('osProblemaOutroTxt').focus();
+        return;
+      }
+      if (!solicitante) {
+        alert("Informe o nome do Solicitante.");
+        document.getElementById('osSolicitante').focus();
+        return;
+      }
+      if (!resumo) {
+        alert("Descreva os detalhes do problema.");
+        document.getElementById('osResumo').focus();
+        return;
+      }
+
       var btn = document.getElementById('btnSalvarOS');
       btn.innerText = "Enviando...";
       btn.disabled = true;
+
+      var problemaFinal = probSel === '__OUTRO__' ? probOutro : probSel;
 
       var fotoInput = document.getElementById('osFoto');
       var file = fotoInput.files ? fotoInput.files[0] : null;
 
       comprimirFoto(file, function(fotoBase64) {
         var novo = {
-          bloco: document.getElementById('osBloco').value,
-          sala: document.getElementById('osSala').value,
-          categoria: document.getElementById('osCategoria').value,
-          urgencia: document.getElementById('osUrgencia').value,
-          solicitante: document.getElementById('osSolicitante').value,
-          resumo: document.getElementById('osResumo').value,
+          bloco: bloco,
+          sala: sala,
+          categoria: categoria,
+          problemaTipo: problemaFinal,
+          urgencia: urgencia,
+          solicitante: solicitante,
+          resumo: resumo,
           status: 'Pendente',
           data: new Date().toLocaleDateString('pt-BR'),
           motivoPausa: '',
           foto: fotoBase64,
+          servicoExecutado: '',
           obsTecnico: '',
           materiais: [],
           fotoTecnico: ''
         };
 
-        db.push(novo).then(function() {
-          btn.innerText = "Enviar Ordem de Serviço";
-          btn.disabled = false;
-          limparEVoltar();
-        }).catch(function(err) {
-          alert("Erro ao salvar no Firebase: " + err.message);
+        garantirSessaoFirebase(function() {
+          if (probSel === '__OUTRO__' && probOutro !== '') {
+            var jaExiste = OCORRENCIAS_BASE.some(function(x) { return x.nome.toLowerCase() === probOutro.toLowerCase(); }) ||
+                           tiposCustomizados.some(function(x) { return x.toLowerCase() === probOutro.toLowerCase(); });
+            if (!jaExiste) {
+              dbTiposOcorrencia.push({ nome: probOutro }).catch(function(e) { console.log(e); });
+            }
+          }
+
+          db.push(novo).then(function() {
+            btn.innerText = "Enviar Ordem de Serviço";
+            btn.disabled = false;
+            limparEVoltar();
+          }).catch(function(err) {
+            alert("Erro ao salvar Ordem de Serviço no Firebase: " + err.message);
+            btn.innerText = "Enviar Ordem de Serviço";
+            btn.disabled = false;
+          });
+        }, function() {
           btn.innerText = "Enviar Ordem de Serviço";
           btn.disabled = false;
         });
@@ -587,24 +1298,69 @@
     function limparEVoltar() {
       document.getElementById('osBloco').value = '';
       document.getElementById('osSala').value = '';
+      document.getElementById('osProblemaPadrao').value = '';
+      document.getElementById('boxProblemaOutro').classList.add('hidden');
+      document.getElementById('osProblemaOutroTxt').value = '';
       document.getElementById('osSolicitante').value = '';
       document.getElementById('osResumo').value = '';
       document.getElementById('osFoto').value = '';
       switchTab('demandas');
     }
 
-    function adicionarCampoMaterial(nome = '', qtd = 1) {
+    // ==================== MODAL TÉCNICO & BAIXA AUTOMÁTICA DO ESTOQUE ====================
+    function adicionarCampoMaterial() {
       var container = document.getElementById('containerMateriaisDinamicos');
       var row = document.createElement('div');
       row.className = 'item-material-row';
-      row.innerHTML = '<input type="text" class="input-mat-nome" placeholder="Ex: Parafusos, Fio..." value="' + nome + '">' +
-                      '<input type="number" class="input-mat-qtd" min="1" step="any" value="' + qtd + '" title="Quantidade">' +
-                      '<button type="button" class="btn-del-mat" onclick="this.parentElement.remove()">✕</button>';
+
+      var opcoesEstoque = '<option value="">Selecione o material...</option>';
+      estoqueList.forEach(function(item) {
+        opcoesEstoque += '<option value="' + item.key + '">' + item.nome + '</option>';
+      });
+      opcoesEstoque += '<option value="__AVULSO__">✏️ Outro material (digitar)</option>';
+
+      row.innerHTML =
+        '<select class="sel-mat-estoque" onchange="onSelectMaterialEstoque(this)" style="flex:2; min-width:170px;">' + opcoesEstoque + '</select>' +
+        '<input type="text" class="inp-mat-avulso hidden" placeholder="Nome do material..." style="flex:2; min-width:150px;">' +
+        '<select class="sel-mat-modo" onchange="onToggleModoMaterial(this)" style="width:115px;">' +
+          '<option value="Baixa">Baixa Total</option>' +
+          '<option value="Parcial">Uso Parcial</option>' +
+        '</select>' +
+        '<input type="number" class="input-mat-qtd" min="0.1" step="any" value="1" style="width:65px; text-align:center;" title="Quantidade">' +
+        '<button type="button" class="btn-del-mat" onclick="this.parentElement.remove()">✕</button>';
       container.appendChild(row);
+    }
+
+    function onSelectMaterialEstoque(sel) {
+      var row = sel.closest('.item-material-row');
+      var inpAvulso = row.querySelector('.inp-mat-avulso');
+      if (sel.value === '__AVULSO__') {
+        inpAvulso.classList.remove('hidden');
+        inpAvulso.focus();
+      } else {
+        inpAvulso.classList.add('hidden');
+        inpAvulso.value = '';
+      }
+    }
+
+    function onToggleModoMaterial(sel) {
+      var row = sel.closest('.item-material-row');
+      var inpQtd = row.querySelector('.input-mat-qtd');
+      if (sel.value === 'Parcial') {
+        inpQtd.disabled = true;
+        inpQtd.style.opacity = '0.4';
+      } else {
+        inpQtd.disabled = false;
+        inpQtd.style.opacity = '1';
+      }
     }
 
     function abrirModalTecnico(key) {
       document.getElementById('modalKey').value = key;
+      document.getElementById('modalAcao').value = 'Substituição / Troca';
+      document.getElementById('modalServicoPadrao').value = '';
+      document.getElementById('boxServicoOutro').classList.add('hidden');
+      document.getElementById('modalServicoOutroTxt').value = '';
       document.getElementById('modalObs').value = '';
       document.getElementById('modalFoto').value = '';
       
@@ -615,32 +1371,67 @@
       document.getElementById('modalTecnico').className = 'modal-overlay';
     }
 
-    function fecharModal() {
-      document.getElementById('modalTecnico').className = 'modal-overlay hidden';
+    function fecharModal(id) {
+      document.getElementById(id).className = 'modal-overlay hidden';
     }
 
-    function salvarRespostaTecnico(e) {
-      e.preventDefault();
+    function salvarRespostaTecnico() {
+      var key = document.getElementById('modalKey').value;
+      var acao = document.getElementById('modalAcao').value;
+      var servSel = document.getElementById('modalServicoPadrao').value;
+      var servOutro = document.getElementById('modalServicoOutroTxt').value.trim();
+
+      if (!servSel) {
+        alert("Selecione a Especificação do Serviço.");
+        document.getElementById('modalServicoPadrao').focus();
+        return;
+      }
+      if (servSel === '__OUTRO_SERVICO__' && !servOutro) {
+        alert("Descreva o serviço executado.");
+        document.getElementById('modalServicoOutroTxt').focus();
+        return;
+      }
+
       var btn = document.getElementById('btnSalvarModal');
       btn.innerText = "Salvando...";
       btn.disabled = true;
 
-      var key = document.getElementById('modalKey').value;
-      var obs = document.getElementById('modalObs').value;
+      var servicoFinal = servSel === '__OUTRO_SERVICO__' ? (acao + ' — ' + servOutro) : (acao + ' — ' + servSel);
+      var obs = document.getElementById('modalObs').value.trim();
       
       var rows = document.querySelectorAll('.item-material-row');
       var listaMateriais = [];
+      var baixasEstoque = {};
+
       rows.forEach(function(row) {
-        var nomeInp = row.querySelector('.input-mat-nome');
+        var selEst = row.querySelector('.sel-mat-estoque');
+        var inpAvulso = row.querySelector('.inp-mat-avulso');
+        var selModo = row.querySelector('.sel-mat-modo');
         var qtdInp = row.querySelector('.input-mat-qtd');
-        var nomeVal = nomeInp ? nomeInp.value.trim() : '';
+
+        var estKey = selEst ? selEst.value : '';
+        var modo = selModo ? selModo.value : 'Baixa';
         var qtdVal = qtdInp && qtdInp.value ? parseFloat(qtdInp.value) : 1;
-        
-        if (nomeVal !== '') {
-          listaMateriais.push({
-            nome: nomeVal,
-            qtd: qtdVal > 0 ? qtdVal : 1
-          });
+        if (qtdVal <= 0) qtdVal = 1;
+
+        if (estKey === '__AVULSO__') {
+          var nomeAvulso = inpAvulso ? inpAvulso.value.trim() : '';
+          if (nomeAvulso !== '') {
+            listaMateriais.push({ nome: nomeAvulso, qtd: qtdVal, modo: modo });
+          }
+        } else if (estKey !== '') {
+          var itemEst = estoqueList.find(function(x) { return x.key === estKey; });
+          if (itemEst) {
+            listaMateriais.push({
+              estoqueKey: estKey,
+              nome: itemEst.nome,
+              qtd: modo === 'Parcial' ? 0 : qtdVal,
+              modo: modo
+            });
+            if (modo === 'Baixa') {
+              baixasEstoque[estKey] = (baixasEstoque[estKey] || 0) + qtdVal;
+            }
+          }
         }
       });
 
@@ -649,38 +1440,66 @@
 
       comprimirFoto(file, function(fotoBase64) {
         var dadosAtualizados = {
+          servicoExecutado: servicoFinal,
           obsTecnico: obs,
           materiais: listaMateriais,
           status: 'Concluído'
         };
         if (fotoBase64) { dadosAtualizados.fotoTecnico = fotoBase64; }
 
-        db.child(key).update(dadosAtualizados).then(function() {
+        garantirSessaoFirebase(function() {
+          db.child(key).update(dadosAtualizados).then(function() {
+            Object.keys(baixasEstoque).forEach(function(eKey) {
+              var itemEst = estoqueList.find(function(x) { return x.key === eKey; });
+              if (itemEst) {
+                var novoSaldo = Math.max(0, Number(itemEst.qtd || 0) - baixasEstoque[eKey]);
+                dbEstoque.child(eKey).update({ qtd: novoSaldo });
+              }
+            });
+
+            btn.innerText = "Concluir e Salvar";
+            btn.disabled = false;
+            fecharModal('modalTecnico');
+          }).catch(function(err) {
+            btn.innerText = "Concluir e Salvar";
+            btn.disabled = false;
+            alert("Erro ao concluir O.S.: " + err.message);
+          });
+        }, function() {
           btn.innerText = "Concluir e Salvar";
           btn.disabled = false;
-          fecharModal();
         });
       });
     }
 
     function mudarStatus(key, st) {
-      db.child(key).update({ status: st });
+      garantirSessaoFirebase(function() {
+        db.child(key).update({ status: st }).catch(function(err) {
+          alert("Erro ao iniciar demanda: " + err.message);
+        });
+      });
     }
 
     function pausar(key) {
       var m = prompt("Motivo de não realizar/pausar:");
       if (m) {
-        db.child(key).update({ motivoPausa: m, status: 'Impedido/Pausado' });
+        garantirSessaoFirebase(function() {
+          db.child(key).update({ motivoPausa: m, status: 'Impedido/Pausado' }).catch(function(err) {
+            alert("Erro ao pausar demanda: " + err.message);
+          });
+        });
       }
     }
 
     function excluir(key) {
       if (confirm("Excluir esta O.S.?")) {
-        db.child(key).remove();
+        garantirSessaoFirebase(function() {
+          db.child(key).remove();
+        });
       }
     }
 
-    // POPULA AUTOMATICAMENTE OS MESES DISPONÍVEIS E SELECIONA O MÊS ATUAL
+    // ==================== RELATÓRIOS MENSAIS & GRÁFICOS ====================
     function atualizarSeletorMeses() {
       var sel = document.getElementById('filtroMesRelatorio');
       if (!sel) return;
@@ -737,8 +1556,10 @@
       var nomeMesExibicao = sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : 'Acumulado';
 
       var titOS = document.getElementById('tituloMesOS');
+      var titOcor = document.getElementById('tituloMesOcor');
       var titMat = document.getElementById('tituloMesMat');
       if (titOS) titOS.innerText = nomeMesExibicao;
+      if (titOcor) titOcor.innerText = nomeMesExibicao;
       if (titMat) titMat.innerText = nomeMesExibicao;
 
       var listaFiltrada = [];
@@ -758,6 +1579,7 @@
       var conclElem = document.getElementById('statConcluidas');
       var naoConclElem = document.getElementById('statNaoRealizadas');
       var tb = document.getElementById('tabelaRelatorio');
+      var tbOcor = document.getElementById('tabelaOcorrenciasLocais');
       var tbMat = document.getElementById('tabelaMateriais');
       
       if (!totalElem || !conclElem || !naoConclElem || !tb || !tbMat) return;
@@ -767,11 +1589,8 @@
       var naoConcCount = 0;
 
       for (var i = 0; i < listaFiltrada.length; i++) {
-        if (listaFiltrada[i].status === 'Concluído') {
-          concCount++;
-        } else {
-          naoConcCount++;
-        }
+        if (listaFiltrada[i].status === 'Concluído') concCount++;
+        else naoConcCount++;
       }
 
       conclElem.innerText = concCount;
@@ -785,15 +1604,99 @@
           var d = listaFiltrada[j];
           var situacao = d.status === 'Concluído' ? '<span style="color:#059669; font-weight:bold;">Realizada</span>' : '<span style="color:#ca8a04; font-weight:bold;">Não Realizada (' + d.status + ')</span>';
           var urgLabel = d.urgencia === 'Urgente' ? '<strong style="color:#dc2626;">URGENTE</strong>' : 'Normal';
+          var tipoOcor = identificarTipoOcorrencia(d);
 
           tb.innerHTML += '<tr>' +
             '<td>' + d.data + '</td>' +
-            '<td>' + d.bloco + ' - ' + d.sala + '</td>' +
-            '<td>' + d.categoria + '</td>' +
+            '<td><strong>' + d.bloco + '</strong><br><span style="color:#64748b; font-size:11px;">' + d.sala + '</span></td>' +
+            '<td><strong>' + tipoOcor + '</strong><br><span style="color:#64748b; font-size:11px;">' + d.resumo + '</span></td>' +
             '<td>' + urgLabel + '</td>' +
             '<td>' + situacao + '</td>' +
           '</tr>';
         }
+      }
+
+      var mapaOcorrencias = {};
+      var mapaBlocos = {};
+
+      for (var o = 0; o < listaFiltrada.length; o++) {
+        var dem = listaFiltrada[o];
+        var tipo = identificarTipoOcorrencia(dem);
+        var blocoNome = dem.bloco || 'Sem Bloco';
+        var ambienteNorm = normalizarNomeAmbiente(dem.bloco, dem.sala);
+
+        mapaBlocos[blocoNome] = (mapaBlocos[blocoNome] || 0) + 1;
+
+        if (!mapaOcorrencias[tipo]) {
+          mapaOcorrencias[tipo] = { tipo: tipo, total: 0, locais: {} };
+        }
+        mapaOcorrencias[tipo].total += 1;
+        mapaOcorrencias[tipo].locais[ambienteNorm] = (mapaOcorrencias[tipo].locais[ambienteNorm] || 0) + 1;
+      }
+
+      var listaOcor = Object.values(mapaOcorrencias).sort(function(a, b) {
+        return b.total - a.total;
+      });
+
+      if (tbOcor) {
+        tbOcor.innerHTML = '';
+        if (listaOcor.length === 0) {
+          tbOcor.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#94a3b8; padding:16px;">Nenhuma ocorrência registrada neste período.</td></tr>';
+        } else {
+          for (var r = 0; r < listaOcor.length; r++) {
+            var regOcor = listaOcor[r];
+            var locaisOrdenados = Object.entries(regOcor.locais).sort(function(a, b) { return b[1] - a[1]; });
+            var pillsHtml = locaisOrdenados.map(function(par) {
+              var classeAlerta = par[1] >= 2 ? 'local-pill alerta' : 'local-pill';
+              return '<span class="' + classeAlerta + '">' + par[0] + ': <strong>' + par[1] + 'x</strong></span>';
+            }).join(' ');
+
+            tbOcor.innerHTML += '<tr>' +
+              '<td><strong>' + regOcor.tipo + '</strong></td>' +
+              '<td style="text-align:center;"><span style="background:#d1fae5; color:#065f46; font-weight:bold; padding:3px 9px; border-radius:12px;">' + regOcor.total + 'x</span></td>' +
+              '<td>' + pillsHtml + '</td>' +
+            '</tr>';
+          }
+        }
+      }
+
+      var ctxOcor = document.getElementById('chartOcorrencias');
+      var ctxBloco = document.getElementById('chartBlocos');
+      if (ctxOcor && ctxBloco && typeof Chart !== 'undefined') {
+        if (chartOcorInstance) chartOcorInstance.destroy();
+        var topOcor = listaOcor.slice(0, 8);
+        chartOcorInstance = new Chart(ctxOcor, {
+          type: 'bar',
+          data: {
+            labels: topOcor.length ? topOcor.map(function(x) { return x.tipo; }) : ['Sem dados'],
+            datasets: [{
+              label: 'Ocorrências',
+              data: topOcor.length ? topOcor.map(function(x) { return x.total; }) : [0],
+              backgroundColor: '#059669',
+              borderRadius: 5
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
+          }
+        });
+
+        if (chartBlocoInstance) chartBlocoInstance.destroy();
+        var blocosOrd = Object.entries(mapaBlocos).sort(function(a, b) { return b[1] - a[1]; });
+        chartBlocoInstance = new Chart(ctxBloco, {
+          type: 'doughnut',
+          data: {
+            labels: blocosOrd.length ? blocosOrd.map(function(x) { return x[0]; }) : ['Sem dados'],
+            datasets: [{
+              data: blocosOrd.length ? blocosOrd.map(function(x) { return x[1]; }) : [1],
+              backgroundColor: ['#065f46', '#059669', '#10b981', '#34d399', '#2563eb', '#d97706', '#64748b']
+            }]
+          },
+          options: { responsive: true }
+        });
       }
 
       var contagemMateriais = {};
@@ -805,10 +1708,12 @@
           var matItem = mats[m];
           var nomeOriginal = '';
           var qtdItem = 1;
+          var isParcial = false;
 
           if (typeof matItem === 'object' && matItem !== null) {
             nomeOriginal = (matItem.nome || '').trim();
-            qtdItem = parseFloat(matItem.qtd) || 1;
+            isParcial = matItem.modo === 'Parcial';
+            qtdItem = isParcial ? 0 : (parseFloat(matItem.qtd) || 1);
           } else if (typeof matItem === 'string') {
             nomeOriginal = matItem.trim();
             qtdItem = 1;
@@ -817,9 +1722,10 @@
           if (nomeOriginal !== '') {
             var chave = nomeOriginal.toLowerCase();
             if (!contagemMateriais[chave]) {
-              contagemMateriais[chave] = { nome: nomeOriginal, qtd: 0, ultimoLocal: item.bloco + ' - ' + item.sala };
+              contagemMateriais[chave] = { nome: nomeOriginal, qtd: 0, parciais: 0, ultimoLocal: item.bloco + ' - ' + item.sala };
             }
-            contagemMateriais[chave].qtd += qtdItem;
+            if (isParcial) contagemMateriais[chave].parciais += 1;
+            else contagemMateriais[chave].qtd += qtdItem;
           }
         }
       }
@@ -831,9 +1737,12 @@
       } else {
         for (var c = 0; c < chaves.length; c++) {
           var reg = contagemMateriais[chaves[c]];
+          var resumoUso = [];
+          if (reg.qtd > 0) resumoUso.push(reg.qtd + ' un.');
+          if (reg.parciais > 0) resumoUso.push(reg.parciais + 'x uso parcial');
           tbMat.innerHTML += '<tr>' +
             '<td><strong>' + reg.nome + '</strong></td>' +
-            '<td style="color:#059669; font-weight:bold;">' + reg.qtd + ' un.</td>' +
+            '<td style="color:#059669; font-weight:bold;">' + (resumoUso.join(' + ') || '1 un.') + '</td>' +
             '<td>' + reg.ultimoLocal + '</td>' +
           '</tr>';
         }
