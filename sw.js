@@ -1,8 +1,9 @@
-const CACHE_NAME = 'ifms-manutencao-v2';
+const CACHE_NAME = 'ifms-manutencao-v3';
 const urlsToCache = [
   '/manutencao-cx/',
   '/manutencao-cx/index.html',
-  '/manutencao-cx/manifest.json'
+  '/manutencao-cx/manifest.json',
+  '/manutencao-cx/icone.png?v=3'
 ];
 
 self.addEventListener('install', (event) => {
@@ -15,7 +16,17 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(clients.claim());
+  event.waitUntil(
+    caches.keys().then((cacheNames) => {
+      return Promise.all(
+        cacheNames.map((cache) => {
+          if (cache !== CACHE_NAME) {
+            return caches.delete(cache);
+          }
+        })
+      );
+    }).then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('fetch', (event) => {
