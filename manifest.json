@@ -1,20 +1,16 @@
 {
   "name": "Sistema de Manutenção - IFMS Coxim",
-  "short_name": "Manutenção",
+  "short_name": "COADS IFMS",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#065f46",
   "theme_color": "#065f46",
   "icons": [
     {
-      "src": "ícone-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "ícone-512.png",
+      "src": "icone.png?v=3",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
