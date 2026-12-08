@@ -18,7 +18,10 @@
   <!-- Chart.js para Gráficos -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-  <!-- PDF.js para leitura automática de Nota de Empenho em PDF -->
+  <!-- SheetJS para leitura e geração de Planilha Excel (.xlsx / .csv) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <!-- PDF.js para leitura de Nota de Empenho em PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   
   <style>
@@ -77,7 +80,7 @@
     .tech-box { background: #f0fdf4; padding: 12px; border-radius: 8px; border: 1px solid #a7f3d0; margin-top: 8px; }
     
     .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.65); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 14px; }
-    .modal-card { background: white; border-radius: 12px; padding: 20px; width: 100%; max-width: 600px; max-height: 92vh; overflow-y: auto; }
+    .modal-card { background: white; border-radius: 12px; padding: 20px; width: 100%; max-width: 620px; max-height: 92vh; overflow-y: auto; }
 
     /* Lightbox de Zoom de Foto */
     .lightbox-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, 0.95); z-index: 2500; display: flex; flex-direction: column; }
@@ -117,6 +120,7 @@
     .chart-box { background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
 
     .ne-row-card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+    .import-box { background: #f0fdf4; border: 1px dashed #059669; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
 
     @media print {
       header, .nav-tabs, .sub-tabs, .btn, .no-print { display: none !important; }
@@ -291,20 +295,20 @@
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <button type="button" id="btnSeedEstoque" onclick="carregarCatalogoInicial()" class="btn btn-sm btn-slate hidden">⚡ Lista Padrão</button>
-              <button type="button" onclick="abrirModalNotaEmpenho()" class="btn btn-sm btn-blue">📄 Entrada por Nota de Empenho</button>
+              <button type="button" onclick="abrirModalNotaEmpenho()" class="btn btn-sm btn-blue">📄 Entrada por Planilha / Empenho</button>
               <button type="button" onclick="abrirModalNovoItemEstoque()" class="btn btn-sm">+ Cadastrar Item</button>
             </div>
           </div>
 
           <div class="form-group" style="margin-bottom:10px;">
-            <input type="text" id="buscaEstoque" onkeyup="renderEstoque()" placeholder="🔍 Buscar item no estoque por nome, categoria ou nº de empenho...">
+            <input type="text" id="buscaEstoque" onkeyup="renderEstoque()" placeholder="🔍 Buscar item no estoque por nome, categoria (ex: Patrimônio) ou nº de empenho...">
           </div>
 
           <div class="table-responsive">
             <table>
               <thead>
                 <tr>
-                  <th>Material</th>
+                  <th>Material / Item</th>
                   <th>Saldo / Ponto Alerta</th>
                   <th>Nível / Criticidade</th>
                   <th style="text-align:right;">Ações</th>
@@ -495,7 +499,7 @@
 
           <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px dashed #cbd5e1; margin-bottom:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <label style="color:#065f46; margin:0;">📦 Materiais Utilizados (Baixa Automática)</label>
+              <label style="color:#065f46; margin:0;">📦 Materiais / Itens Utilizados (Baixa Automática)</label>
               <button type="button" onclick="adicionarCampoMaterial()" class="btn btn-sm btn-blue">+ Adicionar</button>
             </div>
             <div id="containerMateriaisDinamicos"></div>
@@ -520,7 +524,7 @@
         <h3 style="color:#065f46; margin-bottom:12px; font-size:16px;">➕ Cadastrar Item no Estoque</h3>
         <div class="form-group">
           <label>Nome / Especificação do Material *</label>
-          <input type="text" id="estNome" placeholder="Ex: Lâmpada Tubular LED 18W 6500K">
+          <input type="text" id="estNome" placeholder="Ex: Lâmpada Tubular LED 18W ou Ventilador de Parede 60cm">
         </div>
         <div class="form-grid">
           <div class="form-group">
@@ -532,6 +536,7 @@
               <option value="Vedação & Adesivos">🛡️ Vedação & Adesivos</option>
               <option value="Civil & Pintura">🧱 Civil & Pintura</option>
               <option value="Climatização">❄️ Climatização</option>
+              <option value="Patrimônio">🏷️ Patrimônio</option>
             </select>
           </div>
           <div class="form-group">
@@ -669,29 +674,40 @@
       </div>
     </div>
 
-    <!-- MODAL 5: ENTRADA POR NOTA DE EMPENHO -->
+    <!-- MODAL 5: ENTRADA POR PLANILHA EXCEL / NOTA DE EMPENHO -->
     <div id="modalNotaEmpenho" class="modal-overlay hidden">
-      <div class="modal-card" style="max-width:680px;">
-        <h3 style="color:#065f46; margin-bottom:4px; font-size:16px;">📄 Entrada de Materiais por Nota de Empenho</h3>
-        <p style="font-size:12px; color:#64748b; margin-bottom:12px;">Anexe o PDF da Nota de Empenho (para leitura automática) ou uma foto da nota e confira os itens recebidos.</p>
+      <div class="modal-card" style="max-width:700px;">
+        <h3 style="color:#065f46; margin-bottom:4px; font-size:16px;">📄 Entrada em Lote (Planilha Excel / Nota de Empenho)</h3>
+        <p style="font-size:12px; color:#64748b; margin-bottom:12px;">Importe uma planilha Excel/CSV (sem erro de leitura) ou anexe o PDF/foto da Nota de Empenho para lançar vários itens de uma vez.</p>
 
+        <!-- BLOCO 1: PLANILHA EXCEL / CSV -->
+        <div class="import-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+            <label style="color:#065f46; margin:0;">📊 1. Importar Planilha de Itens (.xlsx ou .csv)</label>
+            <button type="button" onclick="baixarPlanilhaModelo()" class="btn btn-sm btn-slate" style="margin:0;">⬇️ Baixar Planilha Modelo</button>
+          </div>
+          <input type="file" id="nePlanilha" accept=".xlsx,.xls,.csv" onchange="processarPlanilhaEstoque(this)" style="background:white;">
+          <p style="font-size:11px; color:#047857; margin-top:4px;">Colunas da planilha: <strong>Material</strong> | <strong>Quantidade</strong> | <strong>Categoria</strong> (opcional) | <strong>Alerta_Minimo</strong> (opcional).</p>
+        </div>
+
+        <!-- BLOCO 2: ANEXO DA NOTA DE EMPENHO (PDF OU FOTO) -->
         <div class="form-group" style="background:#eff6ff; padding:10px; border-radius:8px; border:1px dashed #2563eb;">
-          <label style="color:#1e40af;">📎 Anexar Nota de Empenho (PDF do SIAFI/SEI ou Foto)</label>
-          <input type="file" id="neArquivo" accept="application/pdf,image/*" onchange="processarArquivoEmpenho(this)">
+          <label style="color:#1e40af;">📎 2. Anexar Nota de Empenho (PDF do SIAFI/SEI ou Foto)</label>
+          <input type="file" id="neArquivo" accept="application/pdf,image/*" onchange="processarArquivoEmpenho(this)" style="background:white;">
           <p id="neStatusLeitura" style="font-size:11px; color:#1e40af; margin-top:6px; font-weight:bold;"></p>
           <div id="nePreviewImgBox" class="hidden" style="margin-top:6px;">
             <img id="nePreviewImg" class="img-preview" alt="Nota de Empenho" onclick="abrirFotoZoom(this.src, 'Nota de Empenho Anexada')">
             <div class="img-zoom-hint">🔍 Toque na foto para ampliar</div>
           </div>
           <div id="neTextoPdfBox" class="hidden" style="margin-top:6px;">
-            <button type="button" onclick="document.getElementById('neTextoPdfRaw').classList.toggle('hidden')" class="btn btn-sm btn-slate" style="margin:0;">👁️ Mostrar / Ocultar texto extraído do PDF</button>
-            <textarea id="neTextoPdfRaw" class="hidden" rows="5" readonly style="margin-top:6px; font-size:11px; background:white;"></textarea>
+            <button type="button" onclick="document.getElementById('neTextoPdfRaw').classList.toggle('hidden')" class="btn btn-sm btn-slate" style="margin:0;">👁️ Mostrar / Ocultar texto do PDF</button>
+            <textarea id="neTextoPdfRaw" class="hidden" rows="4" readonly style="margin-top:6px; font-size:11px; background:white;"></textarea>
           </div>
         </div>
 
         <div class="form-grid">
           <div class="form-group">
-            <label>Número da Nota de Empenho *</label>
+            <label>Número da Nota de Empenho (Opcional)</label>
             <input type="text" id="neNumero" placeholder="Ex: 2026NE000142">
           </div>
           <div class="form-group">
@@ -701,9 +717,9 @@
         </div>
 
         <div style="margin-bottom:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <label style="color:#065f46; margin:0;">📦 Itens da Nota de Empenho</label>
-            <button type="button" onclick="adicionarLinhaEmpenho()" class="btn btn-sm btn-blue">+ Adicionar Item</button>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+            <label style="color:#065f46; margin:0;">📦 Itens Reconhecidos para Entrada</label>
+            <button type="button" onclick="adicionarLinhaEmpenho()" class="btn btn-sm btn-blue">+ Adicionar Linha</button>
           </div>
           <div id="containerItensEmpenho"></div>
         </div>
@@ -1325,11 +1341,71 @@
       }).join('');
     }
 
-    // ==================== ENTRADA POR NOTA DE EMPENHO ====================
+    // ==================== ENTRADA POR PLANILHA EXCEL / NOTA DE EMPENHO ====================
+    function baixarPlanilhaModelo() {
+      var dadosModelo = [
+        { Material: "Lâmpada Tubular LED 18W 6500K", Quantidade: 30, Categoria: "Elétrica", Alerta_Minimo: 10 },
+        { Material: "Torneira de Mesa / Parede 1/2\"", Quantidade: 6, Categoria: "Hidráulica", Alerta_Minimo: 2 },
+        { Material: "Ventilador de Parede 60cm", Quantidade: 4, Categoria: "Patrimônio", Alerta_Minimo: 1 }
+      ];
+
+      if (window.XLSX) {
+        var ws = XLSX.utils.json_to_sheet(dadosModelo);
+        ws['!cols'] = [{ wch: 38 }, { wch: 12 }, { wch: 22 }, { wch: 15 }];
+        var wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Entrada_Estoque");
+        XLSX.writeFile(wb, "modelo_entrada_estoque_ifms.xlsx");
+      } else {
+        var csv = "Material;Quantidade;Categoria;Alerta_Minimo\n" +
+                  "Lâmpada Tubular LED 18W 6500K;30;Elétrica;10\n" +
+                  "Torneira de Mesa 1/2;6;Hidráulica;2\n" +
+                  "Ventilador de Parede 60cm;4;Patrimônio;1\n";
+        var blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+        var link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "modelo_entrada_estoque_ifms.csv";
+        link.click();
+      }
+    }
+
+    function detectarCategoriaAutomatica(nome) {
+      var n = (nome || '').toLowerCase();
+      if (/ventilador|arm[aá]rio|cadeira|mesa|bebedouro|quadro|projetor|patrim[oô]nio|estante|arquivo/.test(n)) return 'Patrimônio';
+      if (/l[aâ]mpada|tomada|interruptor|disjuntor|fio|cabo|lumin[aá]ria|reator|fita isolante|plafon/.test(n)) return 'Elétrica';
+      if (/torneira|sif[aã]o|cano|pvc|v[aá]lvula|descarga|registro|engate|ralo|veda rosca|boia|mict[oó]rio/.test(n)) return 'Hidráulica';
+      if (/fechadura|dobradi[cç]a|cadeado|trinco|parafuso|prego|ferragem/.test(n)) return 'Ferragens';
+      if (/silicone|manta|cola|adesivo|veda/.test(n)) return 'Vedação & Adesivos';
+      if (/tinta|rolo|pincel|massa|cimento|gesso|pintura/.test(n)) return 'Civil & Pintura';
+      if (/condensadora|evaporadora|filtro|ar-condicionado|ar condicionado|g[aá]s/.test(n)) return 'Climatização';
+      return 'Elétrica';
+    }
+
+    function normalizarCategoriaPlanilha(catRaw, nomeItem) {
+      if (!catRaw) return detectarCategoriaAutomatica(nomeItem);
+      var c = catRaw.toString().trim().toLowerCase();
+      if (c.indexOf('patrim') !== -1) return 'Patrimônio';
+      if (c.indexOf('el') === 0) return 'Elétrica';
+      if (c.indexOf('hidr') !== -1) return 'Hidráulica';
+      if (c.indexOf('ferrag') !== -1) return 'Ferragens';
+      if (c.indexOf('ved') !== -1 || c.indexOf('ades') !== -1) return 'Vedação & Adesivos';
+      if (c.indexOf('civil') !== -1 || c.indexOf('pint') !== -1) return 'Civil & Pintura';
+      if (c.indexOf('clim') !== -1 || c.indexOf('ar') === 0) return 'Climatização';
+      return detectarCategoriaAutomatica(nomeItem);
+    }
+
     function encontrarMelhorCorrespondenciaEstoque(descricao) {
       if (!descricao || estoqueList.length === 0) return '';
+      var descClean = descricao.toLowerCase().trim();
+
+      // 1. Correspondência exata
+      var exato = estoqueList.find(function(item) {
+        return (item.nome || '').toLowerCase().trim() === descClean;
+      });
+      if (exato) return exato.key;
+
+      // 2. Correspondência por palavras-chave
       var stopWords = { 'de': 1, 'da': 1, 'do': 1, 'das': 1, 'dos': 1, 'para': 1, 'com': 1, 'em': 1, 'por': 1, 'tipo': 1, 'unidade': 1 };
-      var tokens = descricao.toLowerCase().replace(/[^a-z0-9áéíóúãõâêôç\s]/g, ' ').split(/\s+/).filter(function(w) {
+      var tokens = descClean.replace(/[^a-z0-9áéíóúãõâêôç\s]/g, ' ').split(/\s+/).filter(function(w) {
         return w.length >= 3 && !stopWords[w];
       });
       if (tokens.length === 0) return '';
@@ -1352,7 +1428,70 @@
       return melhorScore >= 1 ? melhorKey : '';
     }
 
+    function processarPlanilhaEstoque(input) {
+      var file = input.files ? input.files[0] : null;
+      if (!file) return;
+
+      var statusEl = document.getElementById('neStatusLeitura');
+      if (!window.XLSX) {
+        statusEl.innerText = "⚠️ Biblioteca de planilha indisponível offline.";
+        return;
+      }
+
+      statusEl.innerText = "⏳ Lendo planilha...";
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          var data = new Uint8Array(e.target.result);
+          var wb = XLSX.read(data, { type: 'array' });
+          var firstSheet = wb.Sheets[wb.SheetNames[0]];
+          var rowsJson = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+
+          var itensLidos = [];
+          rowsJson.forEach(function(r) {
+            var keys = Object.keys(r);
+            var colMat = keys.find(function(k) { return /material|item|nome|descri/i.test(k); }) || keys[0];
+            var colQtd = keys.find(function(k) { return /qtd|quant/i.test(k); }) || keys[1];
+            var colCat = keys.find(function(k) { return /cat/i.test(k); });
+            var colMin = keys.find(function(k) { return /alerta|min/i.test(k); });
+
+            var nome = (r[colMat] !== undefined ? String(r[colMat]) : '').trim();
+            var qtdRaw = (r[colQtd] !== undefined ? String(r[colQtd]) : '').replace(',', '.');
+            var qtd = parseFloat(qtdRaw);
+
+            if (nome && !isNaN(qtd) && qtd > 0) {
+              var cat = colCat ? normalizarCategoriaPlanilha(r[colCat], nome) : detectarCategoriaAutomatica(nome);
+              var minAlerta = colMin && r[colMin] !== '' ? (parseFloat(String(r[colMin]).replace(',', '.')) || 0) : Math.max(1, Math.ceil(qtd * 0.25));
+              itensLidos.push({
+                descricao: nome,
+                qtd: qtd,
+                categoria: cat,
+                minAlerta: minAlerta,
+                fromSheet: true
+              });
+            }
+          });
+
+          if (itensLidos.length === 0) {
+            statusEl.innerText = "⚠️ Nenhum item válido encontrado na planilha. Verifique se há colunas Material e Quantidade.";
+            return;
+          }
+
+          var container = document.getElementById('containerItensEmpenho');
+          container.innerHTML = '';
+          itensLidos.forEach(function(it) {
+            adicionarLinhaEmpenho(it);
+          });
+          statusEl.innerText = "✅ Planilha lida com sucesso! " + itensLidos.length + " item(ns) carregado(s) automaticamente.";
+        } catch (err) {
+          statusEl.innerText = "⚠️ Erro ao ler planilha: " + err.message;
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
     function abrirModalNotaEmpenho() {
+      document.getElementById('nePlanilha').value = '';
       document.getElementById('neArquivo').value = '';
       document.getElementById('neStatusLeitura').innerText = '';
       document.getElementById('nePreviewImgBox').classList.add('hidden');
@@ -1379,16 +1518,36 @@
       var qtdVal = dadosPre && dadosPre.qtd ? dadosPre.qtd : 1;
       var matchedKey = descVal ? encontrarMelhorCorrespondenciaEstoque(descVal) : '';
 
+      // Se veio da planilha e não existe no estoque ainda, já seleciona "__NOVO__" automaticamente
+      var destinoInicial = matchedKey || (dadosPre && dadosPre.fromSheet ? '__NOVO__' : '');
+      var catAuto = (dadosPre && dadosPre.categoria) ? dadosPre.categoria : detectarCategoriaAutomatica(descVal);
+      var minAuto = (dadosPre && dadosPre.minAlerta !== undefined) ? dadosPre.minAlerta : Math.max(1, Math.ceil(qtdVal * 0.25));
+
       var opcoes = '<option value="">-- Selecione no estoque ou cadastre novo --</option>';
       estoqueList.forEach(function(item) {
-        var selAttr = (item.key === matchedKey) ? ' selected' : '';
+        var selAttr = (item.key === destinoInicial) ? ' selected' : '';
         opcoes += '<option value="' + item.key + '"' + selAttr + '>' + item.nome + ' (Atual: ' + item.qtd + ' ' + (item.unidade || 'un.') + ')</option>';
       });
-      opcoes += '<option value="__NOVO__">➕ Cadastrar como NOVO item no estoque</option>';
+      opcoes += '<option value="__NOVO__"' + (destinoInicial === '__NOVO__' ? ' selected' : '') + '>➕ Cadastrar como NOVO item no estoque</option>';
+
+      var categoriasList = [
+        { val: "Elétrica", label: "⚡ Elétrica" },
+        { val: "Hidráulica", label: "💧 Hidráulica" },
+        { val: "Ferragens", label: "🔑 Ferragens" },
+        { val: "Vedação & Adesivos", label: "🛡️ Vedação & Adesivos" },
+        { val: "Civil & Pintura", label: "🧱 Civil & Pintura" },
+        { val: "Climatização", label: "❄️ Climatização" },
+        { val: "Patrimônio", label: "🏷️ Patrimônio" }
+      ];
+      var catOptionsHtml = categoriasList.map(function(c) {
+        return '<option value="' + c.val + '"' + (c.val === catAuto ? ' selected' : '') + '>' + c.label + '</option>';
+      }).join('');
+
+      var mostrarNovoClass = destinoInicial === '__NOVO__' ? '' : ' hidden';
 
       row.innerHTML =
         '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">' +
-          '<input type="text" class="ne-item-desc" value="' + descVal.replace(/"/g, '&quot;') + '" placeholder="Descrição do item na Nota de Empenho..." style="flex:1; font-size:13px; padding:8px; background:white;">' +
+          '<input type="text" class="ne-item-desc" value="' + descVal.replace(/"/g, '&quot;') + '" placeholder="Descrição do material..." style="flex:1; font-size:13px; padding:8px; background:white;">' +
           '<button type="button" class="btn-del-mat" onclick="this.closest(\'.ne-row-card\').remove()" title="Remover linha">✕</button>' +
         '</div>' +
         '<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">' +
@@ -1398,22 +1557,15 @@
             '<input type="number" class="ne-item-qtd" min="0.1" step="any" value="' + qtdVal + '" style="width:75px; text-align:center; padding:8px; background:white;">' +
           '</div>' +
         '</div>' +
-        '<div class="ne-novo-campos hidden" style="margin-top:8px; padding:8px; background:#f0fdf4; border-radius:6px; border:1px dashed #059669;">' +
+        '<div class="ne-novo-campos' + mostrarNovoClass + '" style="margin-top:8px; padding:8px; background:#f0fdf4; border-radius:6px; border:1px dashed #059669;">' +
           '<div class="form-grid" style="gap:6px;">' +
             '<div>' +
-              '<label style="font-size:11px;">Nome Limpo p/ Estoque *</label>' +
+              '<label style="font-size:11px;">Nome p/ Estoque *</label>' +
               '<input type="text" class="ne-novo-nome" value="' + descVal.replace(/"/g, '&quot;') + '" placeholder="Nome do material no estoque" style="padding:7px; font-size:12px; background:white;">' +
             '</div>' +
             '<div>' +
               '<label style="font-size:11px;">Categoria</label>' +
-              '<select class="ne-novo-cat" style="padding:7px; font-size:12px; background:white;">' +
-                '<option value="Elétrica">⚡ Elétrica</option>' +
-                '<option value="Hidráulica">💧 Hidráulica</option>' +
-                '<option value="Ferragens">🔑 Ferragens</option>' +
-                '<option value="Vedação & Adesivos">🛡️ Vedação & Adesivos</option>' +
-                '<option value="Civil & Pintura">🧱 Civil & Pintura</option>' +
-                '<option value="Climatização">❄️ Climatização</option>' +
-              '</select>' +
+              '<select class="ne-novo-cat" style="padding:7px; font-size:12px; background:white;">' + catOptionsHtml + '</select>' +
             '</div>' +
             '<div>' +
               '<label style="font-size:11px;">Unidade</label>' +
@@ -1427,7 +1579,7 @@
             '</div>' +
             '<div>' +
               '<label style="font-size:11px;">Alerta Licitação (Mín.)</label>' +
-              '<input type="number" class="ne-novo-min" min="0" step="any" value="2" style="padding:7px; font-size:12px; background:white;">' +
+              '<input type="number" class="ne-novo-min" min="0" step="any" value="' + minAuto + '" style="padding:7px; font-size:12px; background:white;">' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -1440,10 +1592,12 @@
       var boxNovo = card.querySelector('.ne-novo-campos');
       var descInp = card.querySelector('.ne-item-desc');
       var nomeNovoInp = card.querySelector('.ne-novo-nome');
+      var catSel = card.querySelector('.ne-novo-cat');
       if (sel.value === '__NOVO__') {
         boxNovo.classList.remove('hidden');
         if (!nomeNovoInp.value && descInp.value) {
           nomeNovoInp.value = descInp.value;
+          catSel.value = detectarCategoriaAutomatica(descInp.value);
         }
       } else {
         boxNovo.classList.add('hidden');
@@ -1461,10 +1615,10 @@
 
       if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
         if (!window.pdfjsLib) {
-          statusEl.innerText = "⚠️ Leitor de PDF indisponível offline. Preencha os itens manualmente abaixo.";
+          statusEl.innerText = "⚠️ Leitor de PDF indisponível offline. Use a planilha Excel acima ou preencha abaixo.";
           return;
         }
-        statusEl.innerText = "⏳ Lendo texto da Nota de Empenho em PDF...";
+        statusEl.innerText = "⏳ Lendo Nota de Empenho em PDF...";
         var reader = new FileReader();
         reader.onload = function(e) {
           var typedarray = new Uint8Array(e.target.result);
@@ -1482,44 +1636,42 @@
               document.getElementById('neTextoPdfRaw').value = fullText;
               document.getElementById('neTextoPdfBox').classList.remove('hidden');
 
-              // Detectar número do empenho (ex: 2026NE000123)
               var matchNE = fullText.match(/20\d{2}NE\d{4,8}/i);
               if (matchNE && !document.getElementById('neNumero').value) {
                 document.getElementById('neNumero').value = matchNE[0].toUpperCase();
               }
 
-              // Extrair linhas prováveis de itens (ex: "001 ... UN 10" ou "1 ... 20,00")
               var itensExtraidos = extrairItensTextoNE(fullText);
-              if (itensExtraidos.length > 0) {
+              var jaTemPlanilha = document.getElementById('nePlanilha').files && document.getElementById('nePlanilha').files.length > 0;
+              if (itensExtraidos.length > 0 && !jaTemPlanilha) {
                 var container = document.getElementById('containerItensEmpenho');
                 container.innerHTML = '';
                 itensExtraidos.forEach(function(it) {
                   adicionarLinhaEmpenho(it);
                 });
-                statusEl.innerText = "✅ PDF lido! " + itensExtraidos.length + " item(ns) identificado(s). Confira os vínculos abaixo antes de salvar.";
+                statusEl.innerText = "✅ PDF lido! " + itensExtraidos.length + " item(ns) identificado(s). Confira abaixo.";
               } else {
-                statusEl.innerText = "✅ PDF anexado" + (matchNE ? (" (" + matchNE[0].toUpperCase() + ")") : "") + ". Confira o texto extraído e preencha os itens abaixo.";
+                statusEl.innerText = "✅ PDF da Nota de Empenho anexado" + (matchNE ? (" (" + matchNE[0].toUpperCase() + ")") : "") + ".";
               }
             });
           }).catch(function(err) {
-            statusEl.innerText = "⚠️ Não foi possível ler este PDF automaticamente (" + err.message + "). Preencha manualmente.";
+            statusEl.innerText = "⚠️ Não foi possível extrair texto deste PDF (" + err.message + ").";
           });
         };
         reader.readAsArrayBuffer(file);
       } else if (file.type.startsWith('image/')) {
-        statusEl.innerText = "⏳ Processando imagem da Nota de Empenho...";
+        statusEl.innerText = "⏳ Processando foto da Nota de Empenho...";
         comprimirFoto(file, function(b64) {
           neFotoBase64Temp = b64;
           document.getElementById('nePreviewImg').src = b64;
           document.getElementById('nePreviewImgBox').classList.remove('hidden');
-          statusEl.innerText = "✅ Foto da Nota de Empenho anexada! Preencha o número da NE e os itens recebidos abaixo.";
+          statusEl.innerText = "✅ Foto da Nota de Empenho anexada como comprovante!";
         });
       }
     }
 
     function extrairItensTextoNE(texto) {
       var resultados = [];
-      // Padrão comum SIAFI/Comprasnet: código do item (001, 002...) + descrição + unidade + quantidade
       var regexItem = /(?:^|\s)(00[1-9]|0[1-9]\d)\s+([A-ZÁÉÍÓÚÃÕÂÊÔÇ0-9\/\-\.,\(\)\s]{8,140}?)\s+(UN|UND|UNIDADE|CX|CAIXA|RL|ROLO|M|MT|METRO|TB|TUBO|FR|PC|PECA|PEÇA|KG|L)\s+(\d+(?:[.,]\d+)?)/gi;
       var m;
       while ((m = regexItem.exec(texto)) !== null && resultados.length < 25) {
@@ -1535,11 +1687,6 @@
     function confirmarEntradaEmpenho() {
       var numNE = document.getElementById('neNumero').value.trim().toUpperCase();
       var dataNE = document.getElementById('neData').value;
-      if (!numNE) {
-        alert("Informe o Número da Nota de Empenho.");
-        document.getElementById('neNumero').focus();
-        return;
-      }
 
       var rows = document.querySelectorAll('.ne-row-card');
       var operacoes = [];
@@ -1550,7 +1697,7 @@
         var destino = row.querySelector('.ne-item-destino').value;
         var qtd = parseFloat(row.querySelector('.ne-item-qtd').value);
 
-        if (!destino && !desc) return; // linha vazia ignorada
+        if (!destino && !desc) return;
         if (!destino) {
           erroValidacao = "Na linha " + (idx + 1) + ", selecione a qual item do estoque vincular (ou marque 'Cadastrar como NOVO').";
           return;
@@ -1588,7 +1735,7 @@
         return;
       }
       if (operacoes.length === 0) {
-        alert("Adicione e vincule pelo menos 1 item da Nota de Empenho.");
+        alert("Importe uma planilha ou adicione pelo menos 1 item para dar entrada.");
         return;
       }
 
@@ -1607,30 +1754,28 @@
               var novaQtd = Number(itemAtual.qtd || 0) + op.qtd;
               var novoMax = Math.max(Number(itemAtual.max || 0), novaQtd);
               resumoItensRegistro.push({ nome: itemAtual.nome, qtd: op.qtd });
-              promises.push(dbEstoque.child(op.key).update({
-                qtd: novaQtd,
-                max: novoMax,
-                ultimoEmpenho: numNE
-              }));
+              var dadosUpd = { qtd: novaQtd, max: novoMax };
+              if (numNE) dadosUpd.ultimoEmpenho = numNE;
+              promises.push(dbEstoque.child(op.key).update(dadosUpd));
             }
           } else {
             resumoItensRegistro.push({ nome: op.nome, qtd: op.qtd });
-            promises.push(dbEstoque.push({
+            var novoObj = {
               nome: op.nome,
               categoria: op.categoria,
               unidade: op.unidade,
               qtd: op.qtd,
               max: op.qtd,
-              minAlerta: op.minAlerta,
-              ultimoEmpenho: numNE
-            }));
+              minAlerta: op.minAlerta
+            };
+            if (numNE) novoObj.ultimoEmpenho = numNE;
+            promises.push(dbEstoque.push(novoObj));
           }
         });
 
         Promise.all(promises).then(function() {
-          // Salva histórico do empenho (se permitido pelas regras do banco)
           dbEmpenhos.push({
-            numero: numNE,
+            numero: numNE || 'Entrada em Lote',
             data: dataNE,
             itens: resumoItensRegistro,
             foto: neFotoBase64Temp || ''
@@ -1639,7 +1784,7 @@
           btn.disabled = false;
           btn.innerText = "Confirmar Entrada no Estoque";
           fecharModal('modalNotaEmpenho');
-          alert("✅ Nota de Empenho " + numNE + " lançada com sucesso! (" + resumoItensRegistro.length + " item(ns) atualizado(s))");
+          alert("✅ Entrada concluída! " + resumoItensRegistro.length + " item(ns) atualizado(s) no estoque.");
         }).catch(function(err) {
           btn.disabled = false;
           btn.innerText = "Confirmar Entrada no Estoque";
@@ -1774,9 +1919,6 @@
         }
         if (usuarioAtual === 'gestor') {
           botoesAcao += '<button type="button" onclick="abrirModalEditarOS(\'' + d.key + '\')" class="btn btn-sm btn-slate" title="Editar O.S.">✏️ Editar</button>';
-          if (isConcluido) {
-            botoesAcao += '<button type="button" onclick="reabrirOS(\'' + d.key + '\')" class="btn btn-sm btn-amber" title="Reabrir O.S.">↩ Reabrir</button>';
-          }
           botoesAcao += '<button type="button" onclick="excluir(\'' + d.key + '\')" class="btn btn-sm btn-red" title="Excluir O.S.">X</button>';
         }
 
@@ -1912,16 +2054,6 @@
           btn.innerText = "Salvar Alterações";
         });
       });
-    }
-
-    function reabrirOS(key) {
-      if (confirm("Deseja reabrir esta Ordem de Serviço para 'Pendente'?")) {
-        garantirSessaoFirebase(function() {
-          db.child(key).update({ status: 'Pendente', motivoPausa: '' }).catch(function(err) {
-            alert("Erro ao reabrir O.S.: " + err.message);
-          });
-        });
-      }
     }
 
     function salvarNovaOS() {
@@ -2317,7 +2449,7 @@
       }
 
       conclElem.innerText = concCount;
-      naoConclElem.innerText = naoConcCount;
+      naoConcCount.innerText = naoConcCount;
 
       tb.innerHTML = '';
       if (listaFiltrada.length === 0) {
