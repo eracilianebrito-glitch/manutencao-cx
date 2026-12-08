@@ -6,8 +6,8 @@
   <title>Sistema de Manutenção & Estoque - IFMS Coxim</title>
   
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/png" href="icone.png?v=2">
-  <link rel="apple-touch-icon" href="icone.png?v=2">
+  <link rel="icon" type="image/png" href="icone.png?v=5">
+  <link rel="apple-touch-icon" href="icone.png?v=5">
   <meta name="theme-color" content="#065f46">
   
   <!-- Firebase SDK (App + Auth + Database) -->
@@ -17,6 +17,9 @@
   
   <!-- Chart.js para Gráficos -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- PDF.js para leitura automática de Nota de Empenho em PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
@@ -47,9 +50,10 @@
     
     .btn { background: #059669; color: white; border: none; padding: 10px 16px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; width: 100%; }
     .btn-install { background: #ffffff; color: #065f46; border: 1px solid #ffffff; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 12px; cursor: pointer; display: none; }
-    .btn-sm { width: auto; padding: 7px 12px; font-size: 12px; margin-left: 4px; }
+    .btn-sm { width: auto; padding: 7px 11px; font-size: 12px; margin-left: 4px; margin-top: 2px; }
     .btn-blue { background: #2563eb; color: white; }
     .btn-amber { background: #d97706; color: white; }
+    .btn-slate { background: #475569; color: white; }
     .btn-red { background: #dc2626; color: white; }
     .btn-logout { background: rgba(255,255,255,0.2); color: white; border: none; padding: 4px 8px; border-radius: 6px; font-size: 11px; cursor: pointer; margin-left: 8px; }
     
@@ -63,14 +67,26 @@
     th { background: #f8fafc; font-weight: bold; }
     
     .hidden { display: none !important; }
-    .img-preview { max-width: 100%; max-height: 150px; border-radius: 8px; margin-top: 8px; border: 1px solid #cbd5e1; object-fit: cover; }
+    .img-preview { max-width: 100%; max-height: 165px; border-radius: 8px; margin-top: 6px; border: 1px solid #cbd5e1; object-fit: cover; cursor: zoom-in; transition: transform 0.15s ease, box-shadow 0.15s ease; display: block; }
+    .img-preview:hover { box-shadow: 0 3px 10px rgba(0,0,0,0.15); }
+    .img-zoom-hint { font-size: 10px; color: #059669; font-weight: bold; margin-top: 3px; }
+
     .sub-tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
     .sub-tab-btn { flex: 1; min-width: 110px; padding: 9px 6px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px; font-size: 12px; font-weight: bold; color: #64748b; cursor: pointer; text-align: center; }
     .sub-tab-btn.active { background: #065f46; color: white; border-color: #065f46; }
     .tech-box { background: #f0fdf4; padding: 12px; border-radius: 8px; border: 1px solid #a7f3d0; margin-top: 8px; }
     
-    .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
-    .modal-card { background: white; border-radius: 12px; padding: 20px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; }
+    .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.65); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 14px; }
+    .modal-card { background: white; border-radius: 12px; padding: 20px; width: 100%; max-width: 600px; max-height: 92vh; overflow-y: auto; }
+
+    /* Lightbox de Zoom de Foto */
+    .lightbox-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, 0.95); z-index: 2500; display: flex; flex-direction: column; }
+    .lightbox-bar { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: rgba(0,0,0,0.5); color: white; gap: 10px; flex-shrink: 0; }
+    .lightbox-title { font-size: 13px; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lightbox-body { flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 12px; -webkit-overflow-scrolling: touch; }
+    .lightbox-body.zoomed { align-items: flex-start; justify-content: flex-start; }
+    .lightbox-img { max-width: 96vw; max-height: 82vh; border-radius: 8px; object-fit: contain; cursor: zoom-in; transition: width 0.2s ease; }
+    .lightbox-body.zoomed .lightbox-img { max-width: none; max-height: none; width: 185%; cursor: zoom-out; }
     
     .login-container { max-width: 360px; margin: 60px auto 0 auto; text-align: center; padding: 0 16px; }
     .pin-input { font-size: 24px; text-align: center; letter-spacing: 12px; font-weight: bold; padding: 12px; margin-bottom: 16px; }
@@ -85,8 +101,13 @@
     .crit-fill { height: 100%; border-radius: 99px; transition: width 0.3s ease; }
     .crit-badge { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 10px; min-width: 44px; text-align: center; }
     .tag-licitacao { display: inline-block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px; margin-top: 3px; }
+    .tag-ne { display: inline-block; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 10px; font-weight: bold; padding: 1px 6px; border-radius: 6px; margin-top: 3px; }
 
     .filtro-periodo-box { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .filter-pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 8px; }
+    .pill-btn { padding: 6px 11px; border-radius: 20px; border: 1px solid #cbd5e1; background: white; color: #475569; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+    .pill-btn.active { background: #065f46; color: white; border-color: #065f46; }
+
     .local-pill { display: inline-block; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 7px; margin: 2px 4px 2px 0; font-size: 11px; color: #334155; }
     .local-pill strong { color: #065f46; }
     .local-pill.alerta { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
@@ -94,6 +115,8 @@
 
     .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 14px; }
     .chart-box { background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+
+    .ne-row-card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; margin-bottom: 8px; }
 
     @media print {
       header, .nav-tabs, .sub-tabs, .btn, .no-print { display: none !important; }
@@ -155,6 +178,20 @@
     <main>
       <!-- ABA 1: DEMANDAS -->
       <section id="sec-demandas">
+        <div class="card" style="padding: 12px; margin-bottom: 12px;">
+          <div class="filter-pills" id="barFiltroStatus">
+            <button type="button" class="pill-btn active" data-status="TODAS" onclick="setFiltroStatus('TODAS', this)">Todas</button>
+            <button type="button" class="pill-btn" data-status="Pendente" onclick="setFiltroStatus('Pendente', this)">Pendentes</button>
+            <button type="button" class="pill-btn" data-status="Em Andamento" onclick="setFiltroStatus('Em Andamento', this)">Em Andamento</button>
+            <button type="button" class="pill-btn" data-status="Impedido" onclick="setFiltroStatus('Impedido', this)">Pausadas</button>
+            <button type="button" class="pill-btn" data-status="Concluído" onclick="setFiltroStatus('Concluído', this)">Concluídas</button>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="text" id="buscaDemandas" onkeyup="renderDemandas()" placeholder="🔍 Filtrar por sala, bloco, ocorrência ou solicitante..." style="padding:8px 10px; font-size:13px;">
+            <span id="contadorDemandas" style="font-size:11px; color:#64748b; white-space:nowrap; font-weight:bold;"></span>
+          </div>
+        </div>
+
         <div id="listaDemandas"><p style="text-align:center; padding:20px; color:#94a3b8;">Sincronizando com a nuvem...</p></div>
       </section>
 
@@ -176,8 +213,8 @@
                   <option value="Refeitório">Refeitório</option>
                   <option value="Área Externa / Quadra">Área Externa / Quadra</option>
                   <option value="Guarita">Guarita</option>
-<option value="Quadra de Areia">Quadra de Areia</option>
-<option value="Estacionamento">Estacionamento</option>
+                  <option value="Quadra de Areia">Quadra de Areia</option>
+                  <option value="Estacionamento">Estacionamento</option>
                 </select>
               </div>
 
@@ -253,13 +290,14 @@
               </p>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" id="btnSeedEstoque" onclick="carregarCatalogoInicial()" class="btn btn-sm btn-blue hidden">⚡ Carregar Lista Padrão</button>
+              <button type="button" id="btnSeedEstoque" onclick="carregarCatalogoInicial()" class="btn btn-sm btn-slate hidden">⚡ Lista Padrão</button>
+              <button type="button" onclick="abrirModalNotaEmpenho()" class="btn btn-sm btn-blue">📄 Entrada por Nota de Empenho</button>
               <button type="button" onclick="abrirModalNovoItemEstoque()" class="btn btn-sm">+ Cadastrar Item</button>
             </div>
           </div>
 
           <div class="form-group" style="margin-bottom:10px;">
-            <input type="text" id="buscaEstoque" onkeyup="renderEstoque()" placeholder="🔍 Buscar item no estoque por nome ou categoria...">
+            <input type="text" id="buscaEstoque" onkeyup="renderEstoque()" placeholder="🔍 Buscar item no estoque por nome, categoria ou nº de empenho...">
           </div>
 
           <div class="table-responsive">
@@ -431,6 +469,7 @@
                   <option value="Troca ou reparo de torneira / registro / sifão">Troca ou reparo de torneira / registro / sifão</option>
                 </optgroup>
                 <optgroup label="Climatização & Limpeza">
+                  <option value="Reset das condensadoras">Reset das condensadoras</option>
                   <option value="Limpeza de condensadoras / filtros">Limpeza de condensadoras / filtros</option>
                   <option value="Manutenção / desobstrução de dreno de ar-condicionado">Manutenção / desobstrução de dreno de ar-condicionado</option>
                 </optgroup>
@@ -546,29 +585,177 @@
         </div>
       </div>
     </div>
+
+    <!-- MODAL 4: EDITAR ORDEM DE SERVIÇO -->
+    <div id="modalEditarOS" class="modal-overlay hidden">
+      <div class="modal-card">
+        <h3 style="color:#065f46; margin-bottom:12px; font-size:16px;">✏️ Editar Ordem de Serviço</h3>
+        <input type="hidden" id="editOsKey">
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Bloco / Local *</label>
+            <select id="editOsBloco">
+              <option value="Bloco Administrativo">Bloco Administrativo</option>
+              <option value="Bloco de Ensino">Bloco de Ensino</option>
+              <option value="Bloco de Laboratórios">Bloco de Laboratórios</option>
+              <option value="Hotel Tecnológico">Hotel Tecnológico</option>
+              <option value="LAREN">LAREN</option>
+              <option value="Refeitório">Refeitório</option>
+              <option value="Área Externa / Quadra">Área Externa / Quadra</option>
+              <option value="Guarita">Guarita</option>
+              <option value="Quadra de Areia">Quadra de Areia</option>
+              <option value="Estacionamento">Estacionamento</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Sala / Ambiente Específico *</label>
+            <input type="text" id="editOsSala">
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Tipo de Serviço *</label>
+            <select id="editOsCategoria">
+              <option value="Elétrico">⚡ Elétrico</option>
+              <option value="Hidráulico">💧 Hidráulico</option>
+              <option value="Pintura">🎨 Pintura</option>
+              <option value="Ar Condicionado">❄️ Ar Condicionado</option>
+              <option value="Limpeza">🧹 Limpeza</option>
+              <option value="Manutenção Geral">🛠️ Manutenção Geral</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Prioridade / Urgência *</label>
+            <select id="editOsUrgencia">
+              <option value="Normal">Normal</option>
+              <option value="Urgente">🚨 URGENTE</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Ocorrência / Problema Principal *</label>
+          <select id="editOsProblemaPadrao" onchange="toggleEditProblemaOutro(this)"></select>
+        </div>
+
+        <div id="boxEditProblemaOutro" class="form-group hidden" style="background:#f0fdf4; padding:10px; border-radius:8px; border:1px dashed #059669;">
+          <label style="color:#065f46;">Nome da Nova Ocorrência *</label>
+          <input type="text" id="editOsProblemaOutroTxt">
+        </div>
+
+        <div class="form-group">
+          <label>Solicitante *</label>
+          <input type="text" id="editOsSolicitante">
+        </div>
+
+        <div class="form-group">
+          <label>Detalhes / Observações do Problema *</label>
+          <textarea id="editOsResumo" rows="3"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Substituir Foto do Problema (Opcional — deixe vazio para manter a atual)</label>
+          <input type="file" id="editOsFoto" accept="image/*">
+        </div>
+
+        <div style="display:flex; gap:8px; margin-top:14px;">
+          <button type="button" id="btnSalvarEdicaoOS" onclick="salvarEdicaoOS()" class="btn">Salvar Alterações</button>
+          <button type="button" onclick="fecharModal('modalEditarOS')" class="btn btn-red" style="width:auto;">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 5: ENTRADA POR NOTA DE EMPENHO -->
+    <div id="modalNotaEmpenho" class="modal-overlay hidden">
+      <div class="modal-card" style="max-width:680px;">
+        <h3 style="color:#065f46; margin-bottom:4px; font-size:16px;">📄 Entrada de Materiais por Nota de Empenho</h3>
+        <p style="font-size:12px; color:#64748b; margin-bottom:12px;">Anexe o PDF da Nota de Empenho (para leitura automática) ou uma foto da nota e confira os itens recebidos.</p>
+
+        <div class="form-group" style="background:#eff6ff; padding:10px; border-radius:8px; border:1px dashed #2563eb;">
+          <label style="color:#1e40af;">📎 Anexar Nota de Empenho (PDF do SIAFI/SEI ou Foto)</label>
+          <input type="file" id="neArquivo" accept="application/pdf,image/*" onchange="processarArquivoEmpenho(this)">
+          <p id="neStatusLeitura" style="font-size:11px; color:#1e40af; margin-top:6px; font-weight:bold;"></p>
+          <div id="nePreviewImgBox" class="hidden" style="margin-top:6px;">
+            <img id="nePreviewImg" class="img-preview" alt="Nota de Empenho" onclick="abrirFotoZoom(this.src, 'Nota de Empenho Anexada')">
+            <div class="img-zoom-hint">🔍 Toque na foto para ampliar</div>
+          </div>
+          <div id="neTextoPdfBox" class="hidden" style="margin-top:6px;">
+            <button type="button" onclick="document.getElementById('neTextoPdfRaw').classList.toggle('hidden')" class="btn btn-sm btn-slate" style="margin:0;">👁️ Mostrar / Ocultar texto extraído do PDF</button>
+            <textarea id="neTextoPdfRaw" class="hidden" rows="5" readonly style="margin-top:6px; font-size:11px; background:white;"></textarea>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Número da Nota de Empenho *</label>
+            <input type="text" id="neNumero" placeholder="Ex: 2026NE000142">
+          </div>
+          <div class="form-group">
+            <label>Data de Recebimento *</label>
+            <input type="date" id="neData">
+          </div>
+        </div>
+
+        <div style="margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <label style="color:#065f46; margin:0;">📦 Itens da Nota de Empenho</label>
+            <button type="button" onclick="adicionarLinhaEmpenho()" class="btn btn-sm btn-blue">+ Adicionar Item</button>
+          </div>
+          <div id="containerItensEmpenho"></div>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-top:14px;">
+          <button type="button" id="btnSalvarEmpenho" onclick="confirmarEntradaEmpenho()" class="btn">Confirmar Entrada no Estoque</button>
+          <button type="button" onclick="fecharModal('modalNotaEmpenho')" class="btn btn-red" style="width:auto;">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VISUALIZADOR DE FOTO EM TELA CHEIA (LIGHTBOX COM ZOOM) -->
+  <div id="modalFotoZoom" class="lightbox-overlay hidden" onclick="fecharFotoZoomFundo(event)">
+    <div class="lightbox-bar">
+      <span id="lightboxTitulo" class="lightbox-title">Visualização da Imagem</span>
+      <div style="display:flex; gap:8px; flex-shrink:0;">
+        <button type="button" id="btnToggleZoom" onclick="alternarZoomFoto()" class="btn btn-sm btn-blue" style="margin:0;">🔍 Ampliar 2x</button>
+        <button type="button" onclick="fecharFotoZoom()" class="btn btn-sm btn-red" style="margin:0;">✕ Fechar</button>
+      </div>
+    </div>
+    <div id="lightboxBody" class="lightbox-body">
+      <img id="lightboxImg" class="lightbox-img" src="" alt="Ampliação" onclick="alternarZoomFoto()">
+    </div>
   </div>
 
   <script>
     const PIN_GESTOR = "6789";  // Gestores
     const PIN_TECNICO = "1234"; // Oficial de Manutenção
 
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
     // CONFIGURAÇÃO OFICIAL DO PROJETO: manutencao-cx
-   const firebaseConfig = {
-  apiKey: "AIzaSyBb0h9ZWCEubDx0IQy_b-ZbKTkO2HNbsV4",
-  authDomain: "manutencao-cx.firebaseapp.com",
-  databaseURL: "https://manutencao-cx-default-rtdb.firebaseio.com",
-  projectId: "manutencao-cx",
-  storageBucket: "manutencao-cx.firebasestorage.app",
-  messagingSenderId: "1057274148404",
-  appId: "1:1057274148404:web:94f56772080d6f4fd5fc61",
-  measurementId: "G-VC1WZ91R1M"
-};
+    const firebaseConfig = {
+      apiKey: "AIzaSyBb0h9ZWCEubDx0IQy_b-ZbKTkO2HNbsV4",
+      authDomain: "manutencao-cx.firebaseapp.com",
+      databaseURL: "https://manutencao-cx-default-rtdb.firebaseio.com",
+      projectId: "manutencao-cx",
+      storageBucket: "manutencao-cx.firebasestorage.app",
+      messagingSenderId: "1057274148404",
+      appId: "1:1057274148404:web:94f56772080d6f4fd5fc61",
+      measurementId: "G-VC1WZ91R1M"
+    };
 
     firebase.initializeApp(firebaseConfig);
     
     const db = firebase.database().ref('demandas');
     const dbTiposOcorrencia = firebase.database().ref('tipos_ocorrencia');
     const dbEstoque = firebase.database().ref('estoque_cx');
+    const dbEmpenhos = firebase.database().ref('empenhos_cx');
 
     const OCORRENCIAS_BASE = [
       { grupo: "Elétrica & Iluminação", nome: "Lâmpada / Luminária queimada" },
@@ -578,6 +765,7 @@
       { grupo: "Hidráulica & Banheiros", nome: "Descarga / Caixa acoplada / Mictório" },
       { grupo: "Hidráulica & Banheiros", nome: "Vazamento em torneira / pia / cano" },
       { grupo: "Hidráulica & Banheiros", nome: "Cavalete geral / Falta de água" },
+      { grupo: "Climatização & Limpeza", nome: "Reset das condensadoras" },
       { grupo: "Climatização & Limpeza", nome: "Limpeza de condensadoras / Ar-condicionado" },
       { grupo: "Climatização & Limpeza", nome: "Ar-condicionado não gela / pingando" },
       { grupo: "Estrutura, Portas & Telhado", nome: "Fechadura / Porta / Portão danificado" },
@@ -607,17 +795,54 @@
     let tiposCustomizados = [];
     let estoqueList = [];
     let demandasList = [];
+    let filtroStatusAtual = 'TODAS';
+    let neFotoBase64Temp = '';
     let chartOcorInstance = null;
     let chartBlocoInstance = null;
 
     let usuarioAtual = localStorage.getItem('ifms_user_role') || null;
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(function(regs) {
-        for (let reg of regs) { reg.unregister(); }
+      navigator.serviceWorker.register('./sw.js').catch(function(err) {
+        console.log('SW:', err);
       });
     }
 
+    // ==================== VISUALIZADOR DE FOTO COM ZOOM ====================
+    function abrirFotoZoom(src, titulo) {
+      if (!src) return;
+      var modal = document.getElementById('modalFotoZoom');
+      var img = document.getElementById('lightboxImg');
+      var body = document.getElementById('lightboxBody');
+      var titEl = document.getElementById('lightboxTitulo');
+      var btnZoom = document.getElementById('btnToggleZoom');
+
+      img.src = src;
+      titEl.innerText = titulo || 'Visualização da Foto';
+      body.classList.remove('zoomed');
+      btnZoom.innerText = '🔍 Ampliar 2x';
+      modal.classList.remove('hidden');
+    }
+
+    function alternarZoomFoto() {
+      var body = document.getElementById('lightboxBody');
+      var btnZoom = document.getElementById('btnToggleZoom');
+      var isZoomed = body.classList.toggle('zoomed');
+      btnZoom.innerText = isZoomed ? '🔎 Reduzir (1x)' : '🔍 Ampliar 2x';
+    }
+
+    function fecharFotoZoom() {
+      document.getElementById('modalFotoZoom').classList.add('hidden');
+      document.getElementById('lightboxImg').src = '';
+    }
+
+    function fecharFotoZoomFundo(e) {
+      if (e.target && e.target.id === 'lightboxBody') {
+        fecharFotoZoom();
+      }
+    }
+
+    // ==================== CONEXÃO FIREBASE ====================
     function garantirSessaoFirebase(callback, onError) {
       if (firebase.auth().currentUser) {
         conectarDadosRealtime();
@@ -645,7 +870,8 @@
             if (val[k] && val[k].nome) tiposCustomizados.push(val[k].nome);
           });
         }
-        popularSelectOcorrencias();
+        popularSelectOcorrencias('osProblemaPadrao');
+        popularSelectOcorrencias('editOsProblemaPadrao');
       });
 
       dbEstoque.off();
@@ -685,7 +911,8 @@
     }
 
     window.onload = function() {
-      popularSelectOcorrencias();
+      popularSelectOcorrencias('osProblemaPadrao');
+      popularSelectOcorrencias('editOsProblemaPadrao');
       if (usuarioAtual) {
         garantirSessaoFirebase(function() {
           carregarInterfacePorPerfil(usuarioAtual);
@@ -693,8 +920,8 @@
       }
     };
 
-    function popularSelectOcorrencias() {
-      var sel = document.getElementById('osProblemaPadrao');
+    function popularSelectOcorrencias(selectId) {
+      var sel = document.getElementById(selectId);
       if (!sel) return;
       var atual = sel.value;
 
@@ -824,7 +1051,7 @@
         img.onload = function() {
           var canvas = document.createElement('canvas');
           var ctx = canvas.getContext('2d');
-          var maxDim = 600;
+          var maxDim = 1000;
           var width = img.width;
           var height = img.height;
           if (width > height) {
@@ -835,7 +1062,7 @@
           canvas.width = width;
           canvas.height = height;
           ctx.drawImage(img, 0, 0, width, height);
-          callback(canvas.toDataURL('image/jpeg', 0.6));
+          callback(canvas.toDataURL('image/jpeg', 0.72));
         };
         img.src = e.target.result;
       };
@@ -871,6 +1098,18 @@
     function toggleProblemaOutro(sel) {
       var box = document.getElementById('boxProblemaOutro');
       var inp = document.getElementById('osProblemaOutroTxt');
+      if (sel.value === '__OUTRO__') {
+        box.classList.remove('hidden');
+        inp.focus();
+      } else {
+        box.classList.add('hidden');
+        inp.value = '';
+      }
+    }
+
+    function toggleEditProblemaOutro(sel) {
+      var box = document.getElementById('boxEditProblemaOutro');
+      var inp = document.getElementById('editOsProblemaOutroTxt');
       if (sel.value === '__OUTRO__') {
         box.classList.remove('hidden');
         inp.focus();
@@ -1044,7 +1283,10 @@
 
       var termo = (document.getElementById('buscaEstoque') ? document.getElementById('buscaEstoque').value : '').toLowerCase().trim();
       var filtrados = estoqueList.filter(function(item) {
-        return !termo || (item.nome || '').toLowerCase().indexOf(termo) !== -1 || (item.categoria || '').toLowerCase().indexOf(termo) !== -1;
+        return !termo ||
+          (item.nome || '').toLowerCase().indexOf(termo) !== -1 ||
+          (item.categoria || '').toLowerCase().indexOf(termo) !== -1 ||
+          (item.ultimoEmpenho || '').toLowerCase().indexOf(termo) !== -1;
       });
 
       if (filtrados.length === 0) {
@@ -1057,11 +1299,12 @@
         var un = item.unidade || 'un.';
         var minExib = (item.minAlerta !== undefined && item.minAlerta !== null) ? item.minAlerta : '-';
         var tagLic = crit.precisaLicitar ? '<br><span class="tag-licitacao">🚨 INICIAR LICITAÇÃO</span>' : '';
+        var tagNe = item.ultimoEmpenho ? (' <span class="tag-ne">NE: ' + item.ultimoEmpenho + '</span>') : '';
 
         return '<tr>' +
           '<td>' +
             '<strong>' + item.nome + '</strong>' +
-            '<div style="color:#64748b; font-size:11px;">' + (item.categoria || '') + '</div>' +
+            '<div style="color:#64748b; font-size:11px;">' + (item.categoria || '') + tagNe + '</div>' +
             tagLic +
           '</td>' +
           '<td style="white-space:nowrap;">' +
@@ -1082,6 +1325,332 @@
       }).join('');
     }
 
+    // ==================== ENTRADA POR NOTA DE EMPENHO ====================
+    function encontrarMelhorCorrespondenciaEstoque(descricao) {
+      if (!descricao || estoqueList.length === 0) return '';
+      var stopWords = { 'de': 1, 'da': 1, 'do': 1, 'das': 1, 'dos': 1, 'para': 1, 'com': 1, 'em': 1, 'por': 1, 'tipo': 1, 'unidade': 1 };
+      var tokens = descricao.toLowerCase().replace(/[^a-z0-9áéíóúãõâêôç\s]/g, ' ').split(/\s+/).filter(function(w) {
+        return w.length >= 3 && !stopWords[w];
+      });
+      if (tokens.length === 0) return '';
+
+      var melhorKey = '';
+      var melhorScore = 0;
+
+      estoqueList.forEach(function(item) {
+        var nomeLow = (item.nome || '').toLowerCase();
+        var hits = 0;
+        tokens.forEach(function(tk) {
+          if (nomeLow.indexOf(tk) !== -1) hits++;
+        });
+        if (hits > melhorScore) {
+          melhorScore = hits;
+          melhorKey = item.key;
+        }
+      });
+
+      return melhorScore >= 1 ? melhorKey : '';
+    }
+
+    function abrirModalNotaEmpenho() {
+      document.getElementById('neArquivo').value = '';
+      document.getElementById('neStatusLeitura').innerText = '';
+      document.getElementById('nePreviewImgBox').classList.add('hidden');
+      document.getElementById('nePreviewImg').src = '';
+      document.getElementById('neTextoPdfBox').classList.add('hidden');
+      document.getElementById('neTextoPdfRaw').value = '';
+      document.getElementById('neNumero').value = '';
+      document.getElementById('neData').value = new Date().toISOString().slice(0, 10);
+      neFotoBase64Temp = '';
+
+      var container = document.getElementById('containerItensEmpenho');
+      container.innerHTML = '';
+      adicionarLinhaEmpenho();
+
+      document.getElementById('modalNotaEmpenho').className = 'modal-overlay';
+    }
+
+    function adicionarLinhaEmpenho(dadosPre) {
+      var container = document.getElementById('containerItensEmpenho');
+      var row = document.createElement('div');
+      row.className = 'ne-row-card';
+
+      var descVal = dadosPre && dadosPre.descricao ? dadosPre.descricao : '';
+      var qtdVal = dadosPre && dadosPre.qtd ? dadosPre.qtd : 1;
+      var matchedKey = descVal ? encontrarMelhorCorrespondenciaEstoque(descVal) : '';
+
+      var opcoes = '<option value="">-- Selecione no estoque ou cadastre novo --</option>';
+      estoqueList.forEach(function(item) {
+        var selAttr = (item.key === matchedKey) ? ' selected' : '';
+        opcoes += '<option value="' + item.key + '"' + selAttr + '>' + item.nome + ' (Atual: ' + item.qtd + ' ' + (item.unidade || 'un.') + ')</option>';
+      });
+      opcoes += '<option value="__NOVO__">➕ Cadastrar como NOVO item no estoque</option>';
+
+      row.innerHTML =
+        '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">' +
+          '<input type="text" class="ne-item-desc" value="' + descVal.replace(/"/g, '&quot;') + '" placeholder="Descrição do item na Nota de Empenho..." style="flex:1; font-size:13px; padding:8px; background:white;">' +
+          '<button type="button" class="btn-del-mat" onclick="this.closest(\'.ne-row-card\').remove()" title="Remover linha">✕</button>' +
+        '</div>' +
+        '<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">' +
+          '<select class="ne-item-destino" onchange="onToggleDestinoEmpenho(this)" style="flex:2; min-width:200px; font-size:13px; padding:8px; background:white;">' + opcoes + '</select>' +
+          '<div style="display:flex; align-items:center; gap:4px;">' +
+            '<span style="font-size:11px; font-weight:bold; color:#475569;">Qtd:</span>' +
+            '<input type="number" class="ne-item-qtd" min="0.1" step="any" value="' + qtdVal + '" style="width:75px; text-align:center; padding:8px; background:white;">' +
+          '</div>' +
+        '</div>' +
+        '<div class="ne-novo-campos hidden" style="margin-top:8px; padding:8px; background:#f0fdf4; border-radius:6px; border:1px dashed #059669;">' +
+          '<div class="form-grid" style="gap:6px;">' +
+            '<div>' +
+              '<label style="font-size:11px;">Nome Limpo p/ Estoque *</label>' +
+              '<input type="text" class="ne-novo-nome" value="' + descVal.replace(/"/g, '&quot;') + '" placeholder="Nome do material no estoque" style="padding:7px; font-size:12px; background:white;">' +
+            '</div>' +
+            '<div>' +
+              '<label style="font-size:11px;">Categoria</label>' +
+              '<select class="ne-novo-cat" style="padding:7px; font-size:12px; background:white;">' +
+                '<option value="Elétrica">⚡ Elétrica</option>' +
+                '<option value="Hidráulica">💧 Hidráulica</option>' +
+                '<option value="Ferragens">🔑 Ferragens</option>' +
+                '<option value="Vedação & Adesivos">🛡️ Vedação & Adesivos</option>' +
+                '<option value="Civil & Pintura">🧱 Civil & Pintura</option>' +
+                '<option value="Climatização">❄️ Climatização</option>' +
+              '</select>' +
+            '</div>' +
+            '<div>' +
+              '<label style="font-size:11px;">Unidade</label>' +
+              '<select class="ne-novo-un" style="padding:7px; font-size:12px; background:white;">' +
+                '<option value="un.">un.</option>' +
+                '<option value="m">m</option>' +
+                '<option value="rolo">rolo</option>' +
+                '<option value="tubo">tubo</option>' +
+                '<option value="cx">cx</option>' +
+              '</select>' +
+            '</div>' +
+            '<div>' +
+              '<label style="font-size:11px;">Alerta Licitação (Mín.)</label>' +
+              '<input type="number" class="ne-novo-min" min="0" step="any" value="2" style="padding:7px; font-size:12px; background:white;">' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      container.appendChild(row);
+    }
+
+    function onToggleDestinoEmpenho(sel) {
+      var card = sel.closest('.ne-row-card');
+      var boxNovo = card.querySelector('.ne-novo-campos');
+      var descInp = card.querySelector('.ne-item-desc');
+      var nomeNovoInp = card.querySelector('.ne-novo-nome');
+      if (sel.value === '__NOVO__') {
+        boxNovo.classList.remove('hidden');
+        if (!nomeNovoInp.value && descInp.value) {
+          nomeNovoInp.value = descInp.value;
+        }
+      } else {
+        boxNovo.classList.add('hidden');
+      }
+    }
+
+    function processarArquivoEmpenho(input) {
+      var file = input.files ? input.files[0] : null;
+      if (!file) return;
+
+      var statusEl = document.getElementById('neStatusLeitura');
+      document.getElementById('nePreviewImgBox').classList.add('hidden');
+      document.getElementById('neTextoPdfBox').classList.add('hidden');
+      neFotoBase64Temp = '';
+
+      if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+        if (!window.pdfjsLib) {
+          statusEl.innerText = "⚠️ Leitor de PDF indisponível offline. Preencha os itens manualmente abaixo.";
+          return;
+        }
+        statusEl.innerText = "⏳ Lendo texto da Nota de Empenho em PDF...";
+        var reader = new FileReader();
+        reader.onload = function(e) {
+          var typedarray = new Uint8Array(e.target.result);
+          pdfjsLib.getDocument({ data: typedarray }).promise.then(function(pdf) {
+            var pagePromises = [];
+            for (var p = 1; p <= pdf.numPages; p++) {
+              pagePromises.push(pdf.getPage(p).then(function(page) {
+                return page.getTextContent().then(function(tc) {
+                  return tc.items.map(function(it) { return it.str; }).join(' ');
+                });
+              }));
+            }
+            Promise.all(pagePromises).then(function(pagesText) {
+              var fullText = pagesText.join('\n');
+              document.getElementById('neTextoPdfRaw').value = fullText;
+              document.getElementById('neTextoPdfBox').classList.remove('hidden');
+
+              // Detectar número do empenho (ex: 2026NE000123)
+              var matchNE = fullText.match(/20\d{2}NE\d{4,8}/i);
+              if (matchNE && !document.getElementById('neNumero').value) {
+                document.getElementById('neNumero').value = matchNE[0].toUpperCase();
+              }
+
+              // Extrair linhas prováveis de itens (ex: "001 ... UN 10" ou "1 ... 20,00")
+              var itensExtraidos = extrairItensTextoNE(fullText);
+              if (itensExtraidos.length > 0) {
+                var container = document.getElementById('containerItensEmpenho');
+                container.innerHTML = '';
+                itensExtraidos.forEach(function(it) {
+                  adicionarLinhaEmpenho(it);
+                });
+                statusEl.innerText = "✅ PDF lido! " + itensExtraidos.length + " item(ns) identificado(s). Confira os vínculos abaixo antes de salvar.";
+              } else {
+                statusEl.innerText = "✅ PDF anexado" + (matchNE ? (" (" + matchNE[0].toUpperCase() + ")") : "") + ". Confira o texto extraído e preencha os itens abaixo.";
+              }
+            });
+          }).catch(function(err) {
+            statusEl.innerText = "⚠️ Não foi possível ler este PDF automaticamente (" + err.message + "). Preencha manualmente.";
+          });
+        };
+        reader.readAsArrayBuffer(file);
+      } else if (file.type.startsWith('image/')) {
+        statusEl.innerText = "⏳ Processando imagem da Nota de Empenho...";
+        comprimirFoto(file, function(b64) {
+          neFotoBase64Temp = b64;
+          document.getElementById('nePreviewImg').src = b64;
+          document.getElementById('nePreviewImgBox').classList.remove('hidden');
+          statusEl.innerText = "✅ Foto da Nota de Empenho anexada! Preencha o número da NE e os itens recebidos abaixo.";
+        });
+      }
+    }
+
+    function extrairItensTextoNE(texto) {
+      var resultados = [];
+      // Padrão comum SIAFI/Comprasnet: código do item (001, 002...) + descrição + unidade + quantidade
+      var regexItem = /(?:^|\s)(00[1-9]|0[1-9]\d)\s+([A-ZÁÉÍÓÚÃÕÂÊÔÇ0-9\/\-\.,\(\)\s]{8,140}?)\s+(UN|UND|UNIDADE|CX|CAIXA|RL|ROLO|M|MT|METRO|TB|TUBO|FR|PC|PECA|PEÇA|KG|L)\s+(\d+(?:[.,]\d+)?)/gi;
+      var m;
+      while ((m = regexItem.exec(texto)) !== null && resultados.length < 25) {
+        var descLimpa = m[2].replace(/\s+/g, ' ').trim();
+        var qtdNum = parseFloat(m[4].replace(',', '.')) || 1;
+        if (descLimpa.length >= 4) {
+          resultados.push({ descricao: descLimpa, qtd: qtdNum });
+        }
+      }
+      return resultados;
+    }
+
+    function confirmarEntradaEmpenho() {
+      var numNE = document.getElementById('neNumero').value.trim().toUpperCase();
+      var dataNE = document.getElementById('neData').value;
+      if (!numNE) {
+        alert("Informe o Número da Nota de Empenho.");
+        document.getElementById('neNumero').focus();
+        return;
+      }
+
+      var rows = document.querySelectorAll('.ne-row-card');
+      var operacoes = [];
+      var erroValidacao = '';
+
+      rows.forEach(function(row, idx) {
+        var desc = row.querySelector('.ne-item-desc').value.trim();
+        var destino = row.querySelector('.ne-item-destino').value;
+        var qtd = parseFloat(row.querySelector('.ne-item-qtd').value);
+
+        if (!destino && !desc) return; // linha vazia ignorada
+        if (!destino) {
+          erroValidacao = "Na linha " + (idx + 1) + ", selecione a qual item do estoque vincular (ou marque 'Cadastrar como NOVO').";
+          return;
+        }
+        if (isNaN(qtd) || qtd <= 0) {
+          erroValidacao = "Informe uma quantidade válida na linha " + (idx + 1) + ".";
+          return;
+        }
+
+        if (destino === '__NOVO__') {
+          var nomeNovo = row.querySelector('.ne-novo-nome').value.trim() || desc;
+          if (!nomeNovo) {
+            erroValidacao = "Informe o nome do novo material na linha " + (idx + 1) + ".";
+            return;
+          }
+          operacoes.push({
+            tipo: 'novo',
+            nome: nomeNovo,
+            categoria: row.querySelector('.ne-novo-cat').value,
+            unidade: row.querySelector('.ne-novo-un').value,
+            minAlerta: parseFloat(row.querySelector('.ne-novo-min').value) || 0,
+            qtd: qtd
+          });
+        } else {
+          operacoes.push({
+            tipo: 'existente',
+            key: destino,
+            qtd: qtd
+          });
+        }
+      });
+
+      if (erroValidacao) {
+        alert(erroValidacao);
+        return;
+      }
+      if (operacoes.length === 0) {
+        alert("Adicione e vincule pelo menos 1 item da Nota de Empenho.");
+        return;
+      }
+
+      var btn = document.getElementById('btnSalvarEmpenho');
+      btn.disabled = true;
+      btn.innerText = "Lançando no estoque...";
+
+      garantirSessaoFirebase(function() {
+        var promises = [];
+        var resumoItensRegistro = [];
+
+        operacoes.forEach(function(op) {
+          if (op.tipo === 'existente') {
+            var itemAtual = estoqueList.find(function(x) { return x.key === op.key; });
+            if (itemAtual) {
+              var novaQtd = Number(itemAtual.qtd || 0) + op.qtd;
+              var novoMax = Math.max(Number(itemAtual.max || 0), novaQtd);
+              resumoItensRegistro.push({ nome: itemAtual.nome, qtd: op.qtd });
+              promises.push(dbEstoque.child(op.key).update({
+                qtd: novaQtd,
+                max: novoMax,
+                ultimoEmpenho: numNE
+              }));
+            }
+          } else {
+            resumoItensRegistro.push({ nome: op.nome, qtd: op.qtd });
+            promises.push(dbEstoque.push({
+              nome: op.nome,
+              categoria: op.categoria,
+              unidade: op.unidade,
+              qtd: op.qtd,
+              max: op.qtd,
+              minAlerta: op.minAlerta,
+              ultimoEmpenho: numNE
+            }));
+          }
+        });
+
+        Promise.all(promises).then(function() {
+          // Salva histórico do empenho (se permitido pelas regras do banco)
+          dbEmpenhos.push({
+            numero: numNE,
+            data: dataNE,
+            itens: resumoItensRegistro,
+            foto: neFotoBase64Temp || ''
+          }).catch(function() {});
+
+          btn.disabled = false;
+          btn.innerText = "Confirmar Entrada no Estoque";
+          fecharModal('modalNotaEmpenho');
+          alert("✅ Nota de Empenho " + numNE + " lançada com sucesso! (" + resumoItensRegistro.length + " item(ns) atualizado(s))");
+        }).catch(function(err) {
+          btn.disabled = false;
+          btn.innerText = "Confirmar Entrada no Estoque";
+          alert("Erro ao atualizar estoque: " + err.message);
+        });
+      }, function() {
+        btn.disabled = false;
+        btn.innerText = "Confirmar Entrada no Estoque";
+      });
+    }
+
     // ==================== CLASSIFICAÇÃO DE OCORRÊNCIAS E LOCAIS ====================
     function identificarTipoOcorrencia(d) {
       if (d.problemaTipo && d.problemaTipo.trim() !== '') {
@@ -1089,6 +1658,7 @@
       }
       var txt = ((d.resumo || '') + ' ' + (d.obsTecnico || '') + ' ' + (d.sala || '') + ' ' + (d.categoria || '')).toLowerCase();
       
+      if (txt.indexOf('reset') !== -1 && txt.indexOf('condensadora') !== -1) return 'Reset das condensadoras';
       if (txt.indexOf('condensadora') !== -1) return 'Limpeza de condensadoras / Ar-condicionado';
       if (txt.indexOf('entup') !== -1 || txt.indexOf('vaso') !== -1 || txt.indexOf('privada') !== -1 || txt.indexOf('ralo') !== -1) return 'Vaso sanitário / Ralo entupido';
       if (txt.indexOf('descarga') !== -1 || txt.indexOf('mictorio') !== -1 || txt.indexOf('mictório') !== -1 || txt.indexOf('caixa acoplada') !== -1) return 'Descarga / Caixa acoplada / Mictório';
@@ -1134,19 +1704,53 @@
       return [d.mat1, d.mat2, d.mat3].filter(Boolean).join(', ');
     }
 
-    // ==================== DEMANDAS ====================
+    // ==================== DEMANDAS (LISTAGEM, FILTROS & EDIÇÃO) ====================
+    function setFiltroStatus(status, btnEl) {
+      filtroStatusAtual = status;
+      var pills = document.querySelectorAll('#barFiltroStatus .pill-btn');
+      pills.forEach(function(p) { p.classList.remove('active'); });
+      if (btnEl) btnEl.classList.add('active');
+      renderDemandas();
+    }
+
     function renderDemandas() {
       var container = document.getElementById('listaDemandas');
       if (!container) return;
       container.innerHTML = '';
 
-      if (demandasList.length === 0) {
-        container.innerHTML = '<p style="text-align:center; padding:20px; color:#94a3b8;">Nenhuma ordem de serviço salva na nuvem.</p>';
+      var termo = (document.getElementById('buscaDemandas') ? document.getElementById('buscaDemandas').value : '').toLowerCase().trim();
+
+      var filtradas = demandasList.filter(function(d) {
+        var stNorm = (d.status || 'Pendente').trim().toLowerCase();
+        var isConcluido = (stNorm === 'concluído' || stNorm === 'concluido');
+        var isEmAndamento = (stNorm === 'em andamento' || stNorm === 'andamento');
+        var isImpedido = (stNorm === 'impedido/pausado' || stNorm === 'impedido' || stNorm === 'pausado');
+        var isPendente = (!isConcluido && !isEmAndamento && !isImpedido);
+
+        if (filtroStatusAtual === 'Pendente' && !isPendente) return false;
+        if (filtroStatusAtual === 'Em Andamento' && !isEmAndamento) return false;
+        if (filtroStatusAtual === 'Impedido' && !isImpedido) return false;
+        if (filtroStatusAtual === 'Concluído' && !isConcluido) return false;
+
+        if (termo) {
+          var textoBusca = [d.bloco, d.sala, d.categoria, d.problemaTipo, d.resumo, d.solicitante].join(' ').toLowerCase();
+          if (textoBusca.indexOf(termo) === -1) return false;
+        }
+        return true;
+      });
+
+      var contEl = document.getElementById('contadorDemandas');
+      if (contEl) {
+        contEl.innerText = filtradas.length + ' de ' + demandasList.length;
+      }
+
+      if (filtradas.length === 0) {
+        container.innerHTML = '<p style="text-align:center; padding:20px; color:#94a3b8;">Nenhuma ordem de serviço encontrada para este filtro.</p>';
         return;
       }
 
-      for (var i = 0; i < demandasList.length; i++) {
-        var d = demandasList[i];
+      for (var i = 0; i < filtradas.length; i++) {
+        var d = filtradas[i];
         var stNorm = (d.status || 'Pendente').trim().toLowerCase();
         var isConcluido = (stNorm === 'concluído' || stNorm === 'concluido');
         var isEmAndamento = (stNorm === 'em andamento' || stNorm === 'andamento');
@@ -1158,6 +1762,7 @@
         
         var listaMats = formatarListaMateriais(d);
         var tituloOcorrencia = d.problemaTipo ? (' — ' + d.problemaTipo) : '';
+        var legendaFoto = (d.bloco || '') + ' - ' + (d.sala || '');
 
         var botoesAcao = '';
         if (!isConcluido) {
@@ -1168,7 +1773,11 @@
           botoesAcao += '<button type="button" onclick="abrirModalTecnico(\'' + d.key + '\')" class="btn btn-sm">Concluir</button>';
         }
         if (usuarioAtual === 'gestor') {
-          botoesAcao += '<button type="button" onclick="excluir(\'' + d.key + '\')" class="btn btn-sm btn-red">X</button>';
+          botoesAcao += '<button type="button" onclick="abrirModalEditarOS(\'' + d.key + '\')" class="btn btn-sm btn-slate" title="Editar O.S.">✏️ Editar</button>';
+          if (isConcluido) {
+            botoesAcao += '<button type="button" onclick="reabrirOS(\'' + d.key + '\')" class="btn btn-sm btn-amber" title="Reabrir O.S.">↩ Reabrir</button>';
+          }
+          botoesAcao += '<button type="button" onclick="excluir(\'' + d.key + '\')" class="btn btn-sm btn-red" title="Excluir O.S.">X</button>';
         }
 
         var card = document.createElement('div');
@@ -1183,7 +1792,7 @@
           '</div>' +
           '<p style="font-size:14px; font-weight:bold; margin-bottom:4px;">' + d.categoria + tituloOcorrencia + '</p>' +
           '<p style="font-size:13px; color:#475569; background:#f8fafc; padding:8px; border-radius:6px; margin-bottom:8px;">' + d.resumo + '</p>' +
-          (d.foto ? '<div style="margin-bottom:8px;"><p style="font-size:11px; color:#64748b;">Foto do Problema:</p><img src="' + d.foto + '" class="img-preview" /></div>' : '') +
+          (d.foto ? '<div style="margin-bottom:8px;"><p style="font-size:11px; color:#64748b;">Foto do Problema (toque para ampliar):</p><img src="' + d.foto + '" alt="Problema - ' + legendaFoto.replace(/"/g, '') + '" class="img-preview" onclick="abrirFotoZoom(this.src, this.alt)" /></div>' : '') +
           
           ((d.servicoExecutado || d.obsTecnico || listaMats || d.fotoTecnico) ? 
             '<div class="tech-box">' +
@@ -1191,7 +1800,7 @@
               (d.servicoExecutado ? '<p style="font-size:12px; font-weight:bold; color:#064e3b; margin-bottom:4px;">' + d.servicoExecutado + '</p>' : '') +
               (d.obsTecnico ? '<p style="font-size:12px; color:#334155; margin-bottom:4px;">' + d.obsTecnico + '</p>' : '') +
               (listaMats ? '<p style="font-size:12px; color:#059669;"><strong>Materiais Usados:</strong> ' + listaMats + '</p>' : '') +
-              (d.fotoTecnico ? '<div style="margin-top:6px;"><p style="font-size:11px; color:#64748b;">Foto do Serviço Finalizado:</p><img src="' + d.fotoTecnico + '" class="img-preview" /></div>' : '') +
+              (d.fotoTecnico ? '<div style="margin-top:6px;"><p style="font-size:11px; color:#64748b;">Foto do Serviço Finalizado (toque para ampliar):</p><img src="' + d.fotoTecnico + '" alt="Concluído - ' + legendaFoto.replace(/"/g, '') + '" class="img-preview" onclick="abrirFotoZoom(this.src, this.alt)" /></div>' : '') +
             '</div>' 
           : '') +
 
@@ -1201,6 +1810,117 @@
             '<div>' + botoesAcao + '</div>' +
           '</div>';
         container.appendChild(card);
+      }
+    }
+
+    function abrirModalEditarOS(key) {
+      var item = demandasList.find(function(x) { return x.key === key; });
+      if (!item) return;
+
+      document.getElementById('editOsKey').value = key;
+      document.getElementById('editOsBloco').value = item.bloco || 'Bloco Administrativo';
+      document.getElementById('editOsSala').value = item.sala || '';
+      document.getElementById('editOsCategoria').value = item.categoria || 'Manutenção Geral';
+      document.getElementById('editOsUrgencia').value = item.urgencia || 'Normal';
+      document.getElementById('editOsSolicitante').value = item.solicitante || '';
+      document.getElementById('editOsResumo').value = item.resumo || '';
+      document.getElementById('editOsFoto').value = '';
+
+      popularSelectOcorrencias('editOsProblemaPadrao');
+      var selProb = document.getElementById('editOsProblemaPadrao');
+      var probAtual = item.problemaTipo || '';
+      var existeOpcao = Array.from(selProb.options).some(function(opt) { return opt.value === probAtual; });
+
+      if (existeOpcao) {
+        selProb.value = probAtual;
+        document.getElementById('boxEditProblemaOutro').classList.add('hidden');
+        document.getElementById('editOsProblemaOutroTxt').value = '';
+      } else if (probAtual) {
+        selProb.value = '__OUTRO__';
+        document.getElementById('boxEditProblemaOutro').classList.remove('hidden');
+        document.getElementById('editOsProblemaOutroTxt').value = probAtual;
+      } else {
+        selProb.value = '';
+        document.getElementById('boxEditProblemaOutro').classList.add('hidden');
+      }
+
+      document.getElementById('modalEditarOS').className = 'modal-overlay';
+    }
+
+    function salvarEdicaoOS() {
+      var key = document.getElementById('editOsKey').value;
+      var bloco = document.getElementById('editOsBloco').value.trim();
+      var sala = document.getElementById('editOsSala').value.trim();
+      var categoria = document.getElementById('editOsCategoria').value;
+      var probSel = document.getElementById('editOsProblemaPadrao').value;
+      var probOutro = document.getElementById('editOsProblemaOutroTxt').value.trim();
+      var urgencia = document.getElementById('editOsUrgencia').value;
+      var solicitante = document.getElementById('editOsSolicitante').value.trim();
+      var resumo = document.getElementById('editOsResumo').value.trim();
+
+      if (!bloco || !sala || !probSel || !solicitante || !resumo) {
+        alert("Preencha todos os campos obrigatórios da O.S.");
+        return;
+      }
+      if (probSel === '__OUTRO__' && !probOutro) {
+        alert("Digite o nome da ocorrência.");
+        return;
+      }
+
+      var btn = document.getElementById('btnSalvarEdicaoOS');
+      btn.disabled = true;
+      btn.innerText = "Salvando...";
+
+      var problemaFinal = probSel === '__OUTRO__' ? probOutro : probSel;
+      var fotoInput = document.getElementById('editOsFoto');
+      var file = fotoInput.files ? fotoInput.files[0] : null;
+
+      comprimirFoto(file, function(novaFotoBase64) {
+        var atualizacao = {
+          bloco: bloco,
+          sala: sala,
+          categoria: categoria,
+          problemaTipo: problemaFinal,
+          urgencia: urgencia,
+          solicitante: solicitante,
+          resumo: resumo
+        };
+        if (novaFotoBase64) {
+          atualizacao.foto = novaFotoBase64;
+        }
+
+        garantirSessaoFirebase(function() {
+          if (probSel === '__OUTRO__' && probOutro !== '') {
+            var jaExiste = OCORRENCIAS_BASE.some(function(x) { return x.nome.toLowerCase() === probOutro.toLowerCase(); }) ||
+                           tiposCustomizados.some(function(x) { return x.toLowerCase() === probOutro.toLowerCase(); });
+            if (!jaExiste) {
+              dbTiposOcorrencia.push({ nome: probOutro }).catch(function() {});
+            }
+          }
+
+          db.child(key).update(atualizacao).then(function() {
+            btn.disabled = false;
+            btn.innerText = "Salvar Alterações";
+            fecharModal('modalEditarOS');
+          }).catch(function(err) {
+            btn.disabled = false;
+            btn.innerText = "Salvar Alterações";
+            alert("Erro ao editar O.S.: " + err.message);
+          });
+        }, function() {
+          btn.disabled = false;
+          btn.innerText = "Salvar Alterações";
+        });
+      });
+    }
+
+    function reabrirOS(key) {
+      if (confirm("Deseja reabrir esta Ordem de Serviço para 'Pendente'?")) {
+        garantirSessaoFirebase(function() {
+          db.child(key).update({ status: 'Pendente', motivoPausa: '' }).catch(function(err) {
+            alert("Erro ao reabrir O.S.: " + err.message);
+          });
+        });
       }
     }
 
@@ -1597,7 +2317,7 @@
       }
 
       conclElem.innerText = concCount;
-      naoConcCount.innerText = naoConcCount;
+      naoConclElem.innerText = naoConcCount;
 
       tb.innerHTML = '';
       if (listaFiltrada.length === 0) {
@@ -1695,7 +2415,7 @@
             labels: blocosOrd.length ? blocosOrd.map(function(x) { return x[0]; }) : ['Sem dados'],
             datasets: [{
               data: blocosOrd.length ? blocosOrd.map(function(x) { return x[1]; }) : [1],
-              backgroundColor: ['#065f46', '#059669', '#10b981', '#34d399', '#2563eb', '#d97706', '#64748b']
+              backgroundColor: ['#065f46', '#059669', '#10b981', '#34d399', '#2563eb', '#d97706', '#64748b', '#0d9488', '#4f46e5', '#db2777']
             }]
           },
           options: { responsive: true }
